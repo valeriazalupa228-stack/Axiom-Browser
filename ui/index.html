@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ru" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- У интерфейса своя тёмная и светлая тема: принудительное затемнение сайтов его не трогает -->
+<meta name="color-scheme" content="light dark">
+<title>Axiom</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="history.css">
+<link rel="stylesheet" href="tasks.css">
+<link rel="stylesheet" href="dlpage.css">
+<link rel="stylesheet" href="passwords.css">
+<style id="userCss"></style>
+</head>
+<body>
+<div class="wall" id="wall" aria-hidden="true"></div>
+<div id="app" class="app" data-layout="one">
+  <header class="bar" id="row1" data-drag></header>
+  <div class="bar row2" id="row2" data-drag></div>
+  <nav class="bmbar" id="bmbar" aria-label="Панель закладок" data-drag hidden>
+    <div class="bm-list" id="bmList" data-drag></div>
+    <button class="ib sm bm-more off" id="bmMore" aria-label="Остальные закладки" data-i="chevrons"></button>
+  </nav>
+
+  <div class="main" id="main">
+    <aside class="side" id="side" data-drag>
+      <div class="side-top" id="sideTop" data-drag></div>
+    </aside>
+
+    <section class="content nt" id="content">
+      <!-- Разделённый вид: рамки половин (у активной — цвета акцента) и разделитель между
+           ними. Страницы — нативные webview поверх рамок, места считает Rust. -->
+      <div class="svw" id="svw">
+        <i class="sv-pane" id="svL"></i><i class="sv-pane" id="svR"></i>
+        <div class="sv-bar" id="svBar" role="separator" aria-orientation="vertical" aria-label="Граница между вкладками" title="Потяните, чтобы изменить ширину. Двойной щелчок — поровну"></div>
+      </div>
+      <div class="newtab" id="newtab">
+        <i class="nt-wall" aria-hidden="true"></i>
+        <div class="nt-bg"><i class="nt-glow"></i></div>
+        <div class="nt-main">
+          <div class="clock" id="clock"></div>
+          <div class="date" id="date"></div>
+          <div class="nt-search" id="ntSearch">
+            <span data-i="search"></span>
+            <input id="ntInput" type="text" spellcheck="false" autocomplete="off" placeholder="Поиск или адрес" aria-label="Поиск или адрес">
+          </div>
+          <div class="tiles" id="tiles"></div>
+          <div class="nt-empty" id="ntEmpty" hidden></div>
+        </div>
+        <div class="nt-undo" id="ntUndo" role="status"></div>
+      </div>
+      <div class="sleeping" id="sleeping">
+        <span class="wk-fav" id="wakeFav"></span>
+        <span class="wk-name" id="wakeName"></span>
+        <span class="wk-note"><span data-i="moon"></span>Просыпается…</span>
+      </div>
+    </section>
+
+    <div class="resizer" id="aiResizer" title="Потяните, чтобы изменить ширину"></div>
+    <!-- Панель ИИ: сверху Google AI Mode — нативная панель Rust ложится ровно на #aiBody,
+         под ним разговор с помощником и строка (ui/helper.js), как поле в самом Google. -->
+    <aside class="ai" id="ai" aria-label="ИИ">
+      <div class="ai-head">
+        <span class="ai-title"><span data-i="sparkles"></span>ИИ</span>
+        <span class="pdot" id="pdot"></span>
+        <span class="grow"></span>
+        <span class="ai-src">Google AI Mode</span>
+        <button class="ib sm ai-g" id="aiNew" title="Новый разговор" data-i="compose"></button>
+        <button class="ib sm ai-g" id="aiPop" title="Открыть разговор с Google во вкладке" data-i="popout"></button>
+        <button class="ib sm" id="aiClose" title="Закрыть (Ctrl+K)" data-i="x"></button>
+      </div>
+      <div class="ai-body" id="aiBody"><div class="ai-skel"><i></i><i></i><i></i><i></i></div></div>
+      <div class="ai-chat" id="aiChat"></div>
+    </aside>
+
+    <section class="sheet" id="sheet" aria-label="Настройки"></section>
+  </div>
+
+  <section class="onb" id="onb" aria-label="Добро пожаловать"></section>
+
+  <div class="pgload" id="pgload" aria-hidden="true"><i></i></div>
+
+
+  <div class="sug" id="sug" role="listbox"></div>
+
+  <div class="dlp" id="dlp" role="dialog" aria-label="Загрузки">
+    <div class="dlp-head">
+      <b>Загрузки</b>
+      <button class="lnk" data-h="page" title="Страница загрузок: поиск, выбор нескольких, удаление файлов в корзину">Все загрузки</button>
+      <button class="lnk" data-h="folder" title="Открыть папку «Загрузки»"><span data-i="folder"></span>Папка</button>
+      <button class="lnk" id="dlClear" data-h="clear" title="Убрать завершённые из списка">Очистить</button>
+    </div>
+    <div class="dlp-list" id="dlList"></div>
+  </div>
+
+  <div class="dlp upp" id="upp" role="dialog" aria-label="Обновление Axiom"></div>
+
+  <div class="dlp upp ansp" id="ansp" role="dialog" aria-label="Ответ разработчика"></div>
+
+  <div class="dlp upp ansp bivp" id="bivp" role="dialog" aria-label="Бета-тест"></div>
+
+  <div class="dlp trp" id="trp" role="dialog" aria-label="Перевод страницы"></div>
+
+  <div class="dlp xap" id="xap" role="dialog" aria-label="Открыть приложение"></div>
+
+  <div class="dlp xap pmp" id="pmp" role="dialog" aria-label="Запрос разрешения"></div>
+
+  <div class="dlp trp pmc" id="pmc" role="dialog" aria-label="Сведения о сайте"></div>
+  <div class="dlp trp pwp" id="pwp" role="dialog" aria-label="Менеджер паролей"></div>
+  <div class="dlp trp abc" id="abc" role="dialog" aria-label="Блокировка рекламы"></div>
+  <div class="dlp trp netc" id="netc" role="dialog" aria-label="Прокси WARP"></div>
+
+  <div class="dlp zmp" id="zmp" role="dialog" aria-label="Масштаб страницы"></div>
+
+  <div class="edge n" data-edge="n"></div><div class="edge s" data-edge="s"></div>
+  <div class="edge e" data-edge="e"></div><div class="edge w" data-edge="w"></div>
+  <div class="edge ne" data-edge="ne"></div><div class="edge nw" data-edge="nw"></div>
+  <div class="edge se" data-edge="se"></div><div class="edge sw" data-edge="sw"></div>
+</div>
+
+<!-- Части интерфейса: app.js раскладывает их по строкам или в боковую панель -->
+<div id="parts" hidden>
+  <!-- Вкладки сбоку: открепить панель — она сворачивается и выезжает поверх страницы -->
+  <button class="ib side-pin" id="sidePin" data-i="panel"></button>
+  <!-- Рабочие пространства: сбоку — внизу панели, сверху — перед вкладками -->
+  <div class="spaces" id="spaces" aria-label="Рабочие пространства" data-drag>
+    <div class="sp-list" id="spList" role="tablist" aria-label="Рабочие пространства" data-drag></div>
+    <button class="ib sm sp-add" id="spAdd" title="Новое пространство" aria-label="Новое пространство" data-i="plus"></button>
+  </div>
+  <div class="sp-head" id="spHead" hidden><span class="sp-ic"></span><span class="sp-n"></span></div>
+  <div class="nav" id="nav">
+    <button class="ib" data-act="back" title="Назад (Alt+←)" data-i="back"></button>
+    <button class="ib" data-act="forward" title="Вперёд (Alt+→)" data-i="fwd"></button>
+    <button class="ib" data-act="reload" title="Обновить (F5)" data-i="reload"></button>
+  </div>
+  <div class="tabs" id="tabs" data-drag>
+    <div class="tablist" id="tablist" role="tablist" data-drag></div>
+    <button class="ib nt-btn" id="newTabBtn" title="Новая вкладка (Ctrl+T)"><span data-i="plus"></span><span class="nt-label">Новая вкладка</span></button>
+  </div>
+  <div class="omni" id="omni">
+    <span class="omni-ic" id="omniIc"></span>
+    <span class="omni-field">
+      <input id="omniInput" type="text" spellcheck="false" autocomplete="off" placeholder="Поиск или адрес" aria-label="Адресная строка">
+      <span class="omni-view" id="omniView"></span>
+      <span class="omni-msg" id="omniMsg" role="status"></span>
+    </span>
+    <button class="ib ab" id="abBtn" hidden></button>
+    <button class="ib pm" id="permBtn" hidden></button>
+    <button class="ib zm" id="zoomBtn" title="Масштаб" data-i="zoomIn" hidden></button>
+    <button class="ib tr" id="trBtn" title="Перевести страницу" data-i="translate" hidden></button>
+    <button class="ib awake" id="awakeBtn" title="Не усыплять вкладку" data-i="cup" aria-pressed="false" hidden></button>
+    <button class="ib pw" id="pwBtn" title="Пароли для этого сайта" data-i="key" hidden></button>
+    <button class="ib star" id="starBtn" title="Добавить в закладки (Ctrl+D)" data-i="star" aria-pressed="false" hidden></button>
+    <button class="ib ds" id="dsBtn" title="Двойной поиск" data-i="spark" aria-pressed="false"></button>
+  </div>
+  <div class="acts" id="acts">
+    <button class="upd ans" id="bivBtn" hidden><span data-i="chat"></span><span class="upd-t">Бета-тест</span></button>
+    <button class="upd ans" id="ansBtn" hidden><span data-i="chat"></span><span class="upd-t">Вам ответили</span></button>
+    <button class="upd" id="updBtn" hidden><span data-i="up"></span><span class="upd-t">Обновить</span></button>
+    <button class="ib dl" id="dlBtn" title="Загрузки (Ctrl+J)" hidden>
+      <span class="dl-rg" aria-hidden="true">
+        <svg class="ring" viewBox="0 0 28 28"><circle class="rt" cx="14" cy="14" r="12"/><circle class="rp" cx="14" cy="14" r="12" pathLength="100"/></svg>
+        <i class="dl-comet"></i>
+      </span>
+      <span class="dl-ic" data-i="download"></span>
+      <span class="dl-ok" data-i="check" aria-hidden="true"></span>
+    </button>
+    <div class="extension-actions" id="extensionActions" aria-label="Установленные расширения" hidden></div>
+    <button class="upd" id="chromeExtensionInstall" title="Установить расширение в Axiom" hidden><span data-i="puzzle"></span><span id="chromeExtensionLabel">Установить в Axiom</span></button>
+    <button class="ib" id="extensionsBtn" title="Расширения" aria-label="Расширения" data-i="puzzle" hidden></button>
+    <button class="ib net" id="netBtn" data-i="net" aria-pressed="false" hidden></button>
+    <button class="ib" id="aiBtn" title="AI Mode (Ctrl+K)" data-i="sparkles"></button>
+    <button class="ib" id="setBtn" title="Настройки (Ctrl+,)" data-i="sliders"></button>
+    <button class="ib more" id="moreBtn" aria-label="Ещё кнопки панели" aria-haspopup="menu" aria-expanded="false" data-i="chevrons" hidden></button>
+  </div>
+  <div class="wc" id="wc">
+    <span class="incog" data-drag title="Окно инкогнито: история, cookies и данные сайтов не сохраняются"><span data-i="incognito"></span><span class="incog-t">Инкогнито</span></span>
+    <button data-win="minimize" title="Свернуть" data-cap="min"></button>
+    <button data-win="maximize" title="Развернуть" data-cap="max"></button>
+    <button data-win="close" class="close" title="Закрыть" data-cap="x"></button>
+  </div>
+  <div class="grow" id="growA" data-drag></div>
+</div>
+
+<dialog id="extensionPrompt" class="extension-prompt" aria-labelledby="extensionPromptTitle">
+  <form method="dialog">
+    <h2 id="extensionPromptTitle">Установить расширение?</h2>
+    <p id="extensionPromptName"></p>
+    <p id="extensionPromptUnsupported" class="extension-prompt-warn" hidden></p>
+    <details id="extensionPromptAccess">
+      <summary>Запрашиваемый доступ</summary>
+      <p id="extensionPromptHosts"></p>
+      <p id="extensionPromptPermissions"></p>
+    </details>
+    <div class="extension-prompt-actions">
+      <button class="btn" type="submit" value="cancel" autofocus>Отмена</button>
+      <button class="btn primary" type="submit" value="install">Установить</button>
+    </div>
+  </form>
+</dialog>
+<script src="icons.js"></script>
+<script src="motion.js"></script>
+<script src="agent.js"></script>
+<script src="helper.js"></script>
+<script src="settings.js"></script>
+<script src="downloads.js"></script>
+<script src="island.js"></script>
+<script src="update.js"></script>
+<script src="answers.js"></script>
+<script src="betainvite.js"></script>
+<script src="translate.js"></script>
+<script src="zoom.js"></script>
+<script src="snapshot.js"></script>
+<script src="newtab.js"></script>
+<script src="history.js"></script>
+<script src="tasks.js"></script>
+<script src="dlpage.js"></script>
+<script src="tabmenu.js"></script>
+<script src="bookmarks.js"></script>
+<script src="applink.js"></script>
+<script src="permissions.js"></script>
+<script src="passwords.js"></script>
+<script src="adblock.js"></script>
+<script src="warp.js"></script>
+<script src="barfit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

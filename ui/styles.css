@@ -1,0 +1,1688 @@
+/* Axiom UI. Вся тема — CSS-переменные: их задаёт app.js из настроек.
+   Анимации только на transform/opacity, длительность × --k (0 — выключены). */
+
+*{box-sizing:border-box}
+:root{
+  --h:265;--c:.012;--acc:#8b9cff;--acc-fg:#0b0b10;
+  --r:10px;--gap:6px;--fs:12.5px;--k:1;
+  --ai-w:400px;--side-w:228px;--set-w:340px;
+  /* Откреплённая боковая панель: ширина полосы значков (см. «боковая панель» ниже). */
+  --strip-w:44px;
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Helvetica Neue",sans-serif;
+  --d1:calc(140ms*var(--k));--d2:calc(240ms*var(--k));--d3:calc(420ms*var(--k));
+  --e:cubic-bezier(.22,1,.36,1);--sp:cubic-bezier(.34,1.45,.64,1);
+}
+[data-mode=dark]{
+  --bg:oklch(.165 var(--c) var(--h));--s1:oklch(.215 var(--c) var(--h));--s2:oklch(.265 var(--c) var(--h));--s3:oklch(.32 var(--c) var(--h));
+  --t1:oklch(.95 calc(var(--c)/2) var(--h));--t2:oklch(.72 var(--c) var(--h));--t3:oklch(.54 var(--c) var(--h));
+  --pg:oklch(.195 var(--c) var(--h));--line:oklch(1 0 0/.07);
+  --shadow:0 18px 40px -16px rgb(0 0 0/.6),0 0 0 .5px oklch(1 0 0/.07);
+}
+[data-mode=light]{
+  --bg:oklch(.955 var(--c) var(--h));--s1:oklch(.995 calc(var(--c)/3) var(--h));--s2:oklch(.915 var(--c) var(--h));--s3:oklch(.87 var(--c) var(--h));
+  --t1:oklch(.22 var(--c) var(--h));--t2:oklch(.45 var(--c) var(--h));--t3:oklch(.62 var(--c) var(--h));
+  --pg:oklch(.995 calc(var(--c)/3) var(--h));--line:oklch(0 0 0/.08);
+  --shadow:0 18px 40px -16px rgb(0 0 0/.22),0 0 0 .5px oklch(0 0 0/.07);
+}
+[data-mode=dark][data-oled=true]{--bg:#000;--s1:#111;--s2:#1c1c1c;--s3:#272727;--pg:#0a0a0a}
+/* Окно инкогнито: темнее обычной тёмной темы; оттенок и акцент — incognitoLook в app.js,
+   --bg — и INCOGNITO_BG в src/app.rs (фон окна до загрузки интерфейса). */
+[data-incognito][data-mode=dark]{--bg:oklch(.145 var(--c) var(--h));--s1:oklch(.195 var(--c) var(--h));--s2:oklch(.245 var(--c) var(--h));--s3:oklch(.3 var(--c) var(--h));--pg:oklch(.165 var(--c) var(--h))}
+
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--t1);font:var(--fs)/1.4 var(--font);-webkit-font-smoothing:antialiased;user-select:none;cursor:default;transition:background-color var(--d3),color var(--d3)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:default}
+input,textarea,select{font:inherit;color:inherit}
+/* Значки: целые размеры (16, 18…), а толщина линии — в пикселях экрана (non-scaling-stroke):
+   у значков 12px и 26px она одна и та же и не тоньше пикселя на 100%, 125% и 150%. */
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5px;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.i>*{vector-effect:non-scaling-stroke}
+.grow{flex:1;align-self:stretch}
+[hidden]{display:none!important}
+
+@keyframes pop{from{opacity:0;transform:scale(.85)}}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes slide{from{opacity:0;transform:translateX(18px)}}
+@keyframes slideOut{to{opacity:0;transform:translateX(18px)}}
+@keyframes popOut{to{opacity:0;transform:scale(.85)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{opacity:.4}}
+
+/* ---------- каркас ---------- */
+.app{display:flex;flex-direction:column;height:100vh}
+.bar{display:flex;align-items:center;gap:6px;height:42px;padding:0 0 0 8px;min-width:0;flex:none}
+.row2{display:none;padding-right:8px}
+[data-layout=two] .row2{display:flex;height:40px}
+[data-layout=two] #row1{height:38px}
+[data-layout=side] .bar{display:none}
+.main{flex:1;display:flex;min-height:0;padding:0 var(--gap) var(--gap)}
+[data-layout=side] .main{padding-top:var(--gap)}
+.side{display:none;flex-direction:column;gap:6px;width:var(--side-w);flex:none;margin-right:var(--gap);min-height:0}
+[data-layout=side] .side{display:flex}
+.side-top{display:flex;align-items:center;gap:2px;height:32px;flex:none}
+.content{position:relative;flex:1;min-width:0;background:var(--pg);border-radius:var(--r);overflow:hidden;transition:background-color var(--d3),border-radius var(--d2),margin-top var(--d3) var(--e)}
+/* Панель снизу (одна и две строки): тот же каркас, перевёрнутый — страница сверху,
+   под ней адресная строка, у нижнего края окна — вкладки. */
+.app[data-bar=bottom]:not([data-layout=side]){flex-direction:column-reverse}
+.app[data-bar=bottom]:not([data-layout=side]) .main{padding:var(--gap) var(--gap) 0}
+
+/* ---------- кнопки ---------- */
+.nav{display:flex;gap:1px}
+.app.no-nav .nav{display:none}
+.ib{width:28px;height:28px;display:grid;place-items:center;border-radius:calc(var(--r)*.7);color:var(--ic,var(--t2));flex:none;transition:background-color var(--d1),color var(--d1),transform var(--d1) var(--e)}
+.ib:hover{background:var(--s1);color:var(--t1)}
+.ib:active{transform:scale(.9)}
+.ib.sm{width:24px;height:24px}
+.ib.sm .i{width:14px;height:14px}
+.ib.on{color:var(--acc)}
+/* Открытая панель (ИИ, настройки) — кнопка в цвете акцента и на подложке, как включённые кнопки в адресной строке. */
+.acts .ib.on{background:color-mix(in oklab,var(--acc) 16%,transparent)}
+.acts .ib.on:hover{background:color-mix(in oklab,var(--acc) 24%,transparent);color:var(--acc)}
+/* Панель (навигация, вкладки, адресная строка, ИИ, загрузки, настройки): кнопка 28px, значок 18px. */
+.nav .ib>.i,.acts .ib>.i,.dl-ic>.i,.omni .ib>.i,.nt-btn .i{width:18px;height:18px}
+
+/* ---------- вкладки ---------- */
+.tabs{display:flex;align-items:center;gap:2px;min-width:0;flex:1 1 auto;align-self:stretch}
+.tablist{display:flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto}
+.tab{position:relative;display:flex;align-items:center;gap:7px;height:30px;padding:0 5px 0 9px;border-radius:calc(var(--r)*.8);color:var(--t2);flex:0 1 190px;width:190px;max-width:190px;min-width:34px;white-space:nowrap;overflow:hidden;transition:max-width var(--d3) var(--e),background-color var(--d2),color var(--d2),opacity var(--d2),transform var(--d2) var(--e)}
+.tab:hover{background:color-mix(in oklab,var(--s1) 55%,transparent);color:var(--t1)}
+.tab.on{background:var(--tab-on,var(--s1));color:var(--t1)}
+.tab.in{animation:pop var(--d3) var(--sp) both}
+.tab.out{max-width:0!important;min-width:0!important;padding:0!important;opacity:0;transform:scale(.85);pointer-events:none}
+.tab.drag{z-index:2;background:var(--s2);box-shadow:var(--shadow);transition:none}
+.tab.drag.torn{opacity:.45;box-shadow:none}
+.tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.favslot{display:contents}
+.fav{position:relative;width:16px;height:16px;border-radius:5px;display:grid;place-items:center;font-size:10px;font-weight:600;color:#fff;background:var(--f,var(--s3));flex:none;overflow:hidden;transition:filter var(--d3),opacity var(--d3)}
+.fav img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity var(--d2)}
+.fav.ok{background:transparent}
+.fav.ok img{opacity:1}
+.fav.ok b{display:none}
+.fav .i{width:12px;height:12px;stroke:#fff}
+.fav.set{background:transparent}
+.fav.set .i{width:15px;height:15px;stroke:var(--acc)}
+.tab.zz .fav{filter:grayscale(1);opacity:.45}
+/* Вкладка грузится: вместо значка — кольцо цвета акцента с бегущей дугой. Без анимаций
+   (скорость 0) дуга стоит на месте. */
+.tab.ld .fav{box-sizing:border-box;background:transparent;border:2px solid color-mix(in oklab,var(--acc) 24%,transparent);border-top-color:var(--acc);border-right-color:var(--acc);border-radius:50%;animation:spin calc(.75s*var(--k)) linear infinite}
+.tab.ld .fav>*{visibility:hidden}
+.tx{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:var(--t3);opacity:0;flex:none;transition:opacity var(--d1),background-color var(--d1),color var(--d1)}
+.tx .i{width:12px;height:12px}
+.tab:hover .tx,.tab.on .tx{opacity:1}
+.tx:hover{background:var(--s3);color:var(--t1)}
+[data-layout=one] .tab:not(.on){max-width:36px}
+[data-layout=one] .tab:not(.on) .tx{display:none}
+.nt-btn{width:auto;min-width:28px;padding:0 6px;gap:7px;display:flex}
+.nt-label{display:none}
+[data-layout=side] .tabs{flex-direction:column;align-items:stretch;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;align-self:auto}
+/* Сбоку каждая вкладка — во всю ширину своей строкой, а закреплённые — плитками
+   в ряд над ними (поэтому список переносится, а не стоит столбиком). */
+[data-layout=side] .tablist{flex-direction:row;flex-wrap:wrap;align-items:stretch;align-content:flex-start}
+[data-layout=side] .tab{width:auto;max-width:none;height:32px;flex:1 0 100%}
+[data-layout=side] .nt-btn{justify-content:flex-start;height:32px;padding:0 9px}
+[data-layout=side] .nt-label{display:inline}
+/* Закреплённая вкладка: только значок, без названия и крестика, в начале полосы
+   (сбоку — плиткой над списком). От обычных её отделяет небольшой отступ. */
+.tab.pin,[data-layout=side] .tab.pin{flex:0 0 36px;width:36px;min-width:36px;max-width:36px;padding:0;justify-content:center;gap:0}
+/* Плашки памяти (ui/tasks.css) на узкой закреплённой нет: ей там негде поместиться. */
+.tab.pin .tt,.tab.pin .tx,.tab.pin.tab .tmem{display:none}
+.tab.pin.mem{min-width:36px}
+.tab.pin+.tab:not(.pin){margin-left:6px}
+[data-layout=side] .tab.pin+.tab:not(.pin){margin-left:0;margin-top:4px}
+[data-layout=side] .tab.pin:not(.on){background:color-mix(in oklab,var(--s1) 40%,transparent)}
+[data-layout=side] .tab.pin:not(.on):hover,[data-layout=side] .tab.pin.ctx:not(.on){background:color-mix(in oklab,var(--s1) 75%,transparent)}
+
+/* ---------- группы вкладок ---------- */
+/* Цвет группы: --g — метка и черта под вкладками, --g-fg — текст на метке. В тёмной
+   теме цвета мягкие, в светлой — насыщенные. */
+[data-gc=grey]{--g:#dadce0;--g-fg:#202124}
+[data-gc=blue]{--g:#8ab4f8;--g-fg:#202124}
+[data-gc=red]{--g:#f28b82;--g-fg:#202124}
+[data-gc=yellow]{--g:#fdd663;--g-fg:#202124}
+[data-gc=green]{--g:#81c995;--g-fg:#202124}
+[data-gc=pink]{--g:#ff8bcb;--g-fg:#202124}
+[data-gc=purple]{--g:#d7aefb;--g-fg:#202124}
+[data-gc=cyan]{--g:#78d9ec;--g-fg:#202124}
+[data-gc=orange]{--g:#fcad70;--g-fg:#202124}
+[data-mode=light] [data-gc=grey]{--g:#5f6368;--g-fg:#fff}
+[data-mode=light] [data-gc=blue]{--g:#1a73e8;--g-fg:#fff}
+[data-mode=light] [data-gc=red]{--g:#d93025;--g-fg:#fff}
+[data-mode=light] [data-gc=yellow]{--g:#f9ab00;--g-fg:#202124}
+[data-mode=light] [data-gc=green]{--g:#1e8e3e;--g-fg:#fff}
+[data-mode=light] [data-gc=pink]{--g:#d01884;--g-fg:#fff}
+[data-mode=light] [data-gc=purple]{--g:#9334e6;--g-fg:#fff}
+[data-mode=light] [data-gc=cyan]{--g:#007b83;--g-fg:#fff}
+[data-mode=light] [data-gc=orange]{--g:#fa903e;--g-fg:#202124}
+/* Метка перед вкладками группы: цветная плашка с названием; без названия — кружок.
+   У свёрнутой группы на метке — число вкладок. */
+.tgrp{position:relative;display:flex;align-items:center;gap:5px;flex:none;height:22px;max-width:150px;padding:0 9px;margin:0 2px 0 4px;border-radius:999px;background:var(--g);color:var(--g-fg);font-size:calc(var(--fs) - 1px);font-weight:600;white-space:nowrap;overflow:hidden;transition:background-color var(--d2),color var(--d2),box-shadow var(--d2),transform var(--d2) var(--e)}
+.tgrp.in{animation:pop var(--d3) var(--sp) both}
+.tgrp:hover,.tgrp.ctx{box-shadow:0 0 0 3px color-mix(in oklab,var(--g) 35%,transparent)}
+.tgrp:active{transform:scale(.95)}
+.tgrp-n{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tgrp-c{display:none;font-variant-numeric:tabular-nums}
+.tgrp.gc .tgrp-c{display:inline}
+.tgrp.anon .tgrp-n,.tgrp-ch{display:none}
+.tgrp.anon:not(.gc){width:14px;height:14px;padding:0;margin:0 5px 0 7px}
+.tab.pin+.tgrp{margin-left:8px}
+/* Вкладки группы подчёркнуты её цветом. */
+.tab.grp::before{content:'';position:absolute;left:8px;right:8px;bottom:1px;height:2px;border-radius:2px;background:var(--g);pointer-events:none;transition:background-color var(--d2)}
+/* Свёрнутая группа: её вкладки остаются в полосе, но не видны и места не занимают
+   (отрицательный отступ съедает промежуток между вкладками). */
+.tab.gx{max-width:0!important;min-width:0!important;padding:0!important;margin-left:-2px;opacity:0;pointer-events:none}
+/* Сбоку метка — строкой во всю ширину: кружок цвета, название, число вкладок и стрелка;
+   вкладки группы — с отступом и чертой её цвета слева. */
+[data-layout=side] .tgrp{flex:1 0 100%;width:auto;max-width:none;height:28px;margin:4px 0 0;padding:0 8px 0 10px;gap:9px;border-radius:calc(var(--r)*.7);background:transparent;color:var(--t1);font-size:calc(var(--fs) - .5px)}
+[data-layout=side] .tgrp::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--g);flex:none}
+[data-layout=side] .tgrp:hover,[data-layout=side] .tgrp.ctx{background:color-mix(in oklab,var(--s1) 55%,transparent);box-shadow:none}
+[data-layout=side] .tgrp:active{transform:none}
+[data-layout=side] .tgrp.anon .tgrp-n{display:none}
+[data-layout=side] .tgrp-c{display:inline;margin-left:auto;color:var(--t3);font-weight:500}
+[data-layout=side] .tgrp-ch{display:grid;color:var(--t3);transition:transform var(--d2) var(--e)}
+[data-layout=side] .tgrp-ch .i{width:14px;height:14px}
+[data-layout=side] .tgrp.gc .tgrp-ch{transform:rotate(-90deg)}
+[data-layout=side] .tab.pin+.tgrp{margin-left:0;margin-top:6px}
+[data-layout=side] .tab.grp{padding-left:24px;transition:height var(--d3) var(--e),margin var(--d3) var(--e),background-color var(--d2),color var(--d2),opacity var(--d2),transform var(--d2) var(--e)}
+[data-layout=side] .tab.grp::before{left:14px;right:auto;top:7px;bottom:7px;width:2px;height:auto}
+[data-layout=side] .tab.gx{height:0;margin-left:0;margin-top:-2px}
+
+/* ---------- рабочие пространства ---------- */
+/* Вкладки и метки групп других пространств остаются в полосе, но не видны совсем. */
+.tab.wsx,.tgrp.wsx{display:none!important}
+/* Сменили пространство — вкладки въезжают с его стороны (--sp-dx задаёт app.js). */
+@keyframes spIn{from{opacity:0;transform:translateX(var(--sp-dx,16px))}}
+.tablist.sp-in{animation:spIn var(--d2) var(--e)}
+/* Переключатель: кнопка на пространство (эмодзи или буква в кружке его цвета) и «+». */
+.spaces{display:flex;align-items:center;gap:2px;flex:none;min-width:0}
+.sp-list{display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.sp{position:relative;width:28px;height:28px;display:grid;place-items:center;border-radius:calc(var(--r)*.7);flex:none;color:var(--t2);transition:background-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--e)}
+.sp:hover,.sp.ctx{background:color-mix(in oklab,var(--s1) 75%,transparent)}
+.sp:active{transform:scale(.9)}
+.sp.on{background:color-mix(in oklab,var(--g) 24%,transparent)}
+.sp.on::after{content:'';position:absolute;left:50%;bottom:2px;width:10px;height:2px;border-radius:2px;background:var(--g);translate:-50% 0}
+/* Над кнопкой держат вкладку — отпустят, и она уйдёт в это пространство. */
+.sp.drop{background:color-mix(in oklab,var(--g) 34%,transparent);box-shadow:0 0 0 2px var(--g)}
+.sp-ic{font-size:15px;line-height:1;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",var(--font)}
+.sp-l{width:16px;height:16px;display:grid;place-items:center;border-radius:50%;background:var(--g);color:var(--g-fg);font:700 10px/1 var(--font)}
+.sp:not(.on) .sp-ic{filter:saturate(.75);opacity:.85}
+.sp-add{color:var(--t3)}
+/* Сверху — перед вкладками, отделён чертой. */
+.app:not([data-layout=side]) .spaces{margin-right:4px;padding-right:6px;box-shadow:inset -1px 0 var(--line)}
+/* Сбоку — внизу панели, во всю её ширину; «+» справа. */
+[data-layout=side] .spaces{padding:4px 0 0;box-shadow:inset 0 1px var(--line)}
+[data-layout=side] .sp-list{flex:1}
+/* Сбоку над вкладками — значок и название открытого пространства. */
+.sp-head{display:flex;align-items:center;gap:8px;flex:none;height:26px;padding:0 9px;color:var(--t2);font-size:calc(var(--fs) - .5px);font-weight:600;white-space:nowrap;overflow:hidden}
+.sp-head .sp-n{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sp-head .sp-ic{font-size:14px}
+/* Меню пространства: значки сеткой, выбранный — в рамке. */
+.tm-emo{font-size:14px;line-height:1;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",var(--font)}
+.tm-sis{display:grid;grid-template-columns:repeat(9,24px);gap:3px;padding:8px 8px 2px;flex:none}
+.tm-si{width:24px;height:24px;display:grid;place-items:center;border-radius:7px;font-size:15px;line-height:1;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",var(--font);transition:background-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--e)}
+.tm-si:hover{background:var(--s2);transform:scale(1.08)}
+.tm-si.on{background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.tm-si.none{width:18px;height:18px;margin:3px;border-radius:50%;background:var(--g);color:var(--g-fg);font:700 10px/1 var(--font)}
+.tm-si.none.on{box-shadow:0 0 0 2px var(--s1),0 0 0 3.5px var(--acc)}
+.tabm.anim .tm-sis{animation:rise var(--d2) var(--e) both}
+
+/* ---------- откреплённая боковая панель (как компактный режим Zen) ---------- */
+/* --side-at — сколько места панель занимает слева от страницы, --side-m — отступ за ней.
+   Откреплённая панель занимает только полосу значков (data-fold=icons) или почти ничего
+   (hide: край окна шириной 8 px, за который её выдвигают). Выехавшая (.peek) — во всю
+   ширину поверх страницы; отрицательный отступ держит страницу на месте, а под панелью
+   в странице прорезан вырез (app.js, LIVE.side). */
+.app{--side-at:var(--side-w);--side-m:var(--gap)}
+.app.side-free[data-layout=side]{--side-at:var(--strip-w)}
+.app.side-free[data-fold=hide][data-layout=side]{--strip-w:max(0px,calc(8px - var(--gap)));--side-m:0px}
+.app.side-free[data-layout=side] .side{position:relative;z-index:6;width:var(--strip-w);margin-right:var(--side-m);border-radius:var(--r);overflow:hidden;transition:width var(--d2) var(--e),margin-right var(--d2) var(--e),background-color var(--d2),box-shadow var(--d2)}
+.app.side-free.peek[data-layout=side] .side{z-index:16;width:var(--side-w);margin-right:calc(var(--side-m) + var(--strip-w) - var(--side-w));padding-right:6px;background:var(--bg);box-shadow:var(--shadow)}
+.app.side-free[data-layout=side]:not(.peek) .side{cursor:default}
+/* Свёрнутая: в полосе — кнопка «закрепить», значки вкладок, меток групп и открытого
+   пространства; адресной строки, кнопок и названий нет. */
+.app.side-free:not(.peek)[data-layout=side] :is(#nav,#growA,#wc,#omni,#acts,#spHead,.sp-add,.sp:not(.on)){display:none!important}
+.app.side-free:not(.peek)[data-layout=side] .side-top{justify-content:center}
+.app.side-free:not(.peek)[data-layout=side] .tabs{scrollbar-width:none}
+.app.side-free:not(.peek)[data-layout=side] .tablist{justify-content:center}
+.app.side-free:not(.peek)[data-layout=side] .tab{flex:0 0 36px;width:36px;min-width:36px;max-width:36px;padding:0;justify-content:center;gap:0}
+.app.side-free:not(.peek)[data-layout=side] :is(.tt,.tx,.tmem){display:none}
+.app.side-free:not(.peek)[data-layout=side] .tab.snd .fav{display:none}
+.app.side-free:not(.peek)[data-layout=side] .tab.snd .ta{width:16px;height:16px;margin:0}
+.app.side-free:not(.peek)[data-layout=side] .tab.grp::before{left:2px}
+.app.side-free:not(.peek)[data-layout=side] .tgrp{flex:0 0 36px;justify-content:center;padding:0;gap:0}
+.app.side-free:not(.peek)[data-layout=side] .tgrp>*{display:none}
+.app.side-free:not(.peek)[data-layout=side] .nt-btn{justify-content:center;padding:0}
+.app.side-free:not(.peek)[data-layout=side] .nt-label{display:none}
+.app.side-free:not(.peek)[data-layout=side] .spaces{justify-content:center}
+.app.side-free:not(.peek)[data-layout=side] .sp-list{flex:none}
+/* Убранная совсем: в полосе ничего. */
+.app.side-free[data-fold=hide]:not(.peek)[data-layout=side] .side>*{visibility:hidden}
+
+/* ---------- адресная строка ---------- */
+/* Ширина в целых пикселях (round): от дробной ширины строки значки и текст в ней сидели на полупикселе. */
+.omni{position:relative;display:flex;align-items:center;height:32px;padding:0 2px 0 10px;background:var(--omni-bg,var(--s1));border-radius:var(--r);color:var(--t2);min-width:0;flex:0 0 clamp(220px,30vw,440px);flex-basis:clamp(220px,round(30vw,1px),440px);transition:flex-basis var(--d3) var(--e),box-shadow var(--d2),background-color var(--d3)}
+.omni.focus{flex-basis:clamp(300px,44vw,640px);flex-basis:clamp(300px,round(44vw,1px),640px);box-shadow:0 0 0 1.5px color-mix(in oklab,var(--acc) 70%,transparent)}
+.omni.nf{box-shadow:0 0 0 1.5px #e5484d}
+[data-layout=two] .omni{flex:1 1 auto;max-width:820px;margin:0 auto}
+[data-layout=side] .omni{flex:none}
+/* Узкое окно, вкладки в одну строку с адресной: её ширину ограничивает ui/barfit.js —
+   чтобы вкладкам осталось их минимальное место, а кнопкам окна — своё. */
+.omni{max-width:var(--omni-max,none)}
+.omni-ic{display:grid;place-items:center;color:var(--t3);flex:none}
+/* Поле: ввод, а поверх него — домен (.omni-view) или короткое сообщение (.omni-msg).
+   Кнопки справа в поле не входят, поэтому текст не заходит под них, сколько бы их ни было. */
+.omni-field{position:relative;flex:1;min-width:0;align-self:stretch;display:flex;margin:0 4px 0 8px}
+#omniInput{flex:1;width:100%;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--t1);user-select:text;padding:0}
+#omniInput::placeholder{color:var(--t3)}
+.omni.focus #omniInput::selection{background:color-mix(in oklab,var(--acc) 34%,transparent);color:var(--t1)}
+.omni-view{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:1px;pointer-events:none;white-space:nowrap;overflow:hidden;color:var(--t1)}
+.omni-view .p{color:var(--t3);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.omni.focus .omni-view,.omni.empty .omni-view,.omni.find .omni-view,.omni.draft .omni-view{display:none}
+.omni:not(.focus):not(.empty):not(.find):not(.draft) #omniInput{color:transparent}
+/* Сообщение: появляется быстро, держится около секунды и плавно гаснет (время — в app.js). */
+.omni-msg{position:absolute;inset:0;display:block;line-height:32px;text-align:center;background:var(--s1);color:var(--t1);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;visibility:hidden;transition:opacity calc(400ms*var(--k)) ease-in-out,visibility 0s calc(400ms*var(--k))}
+.omni-msg.on{opacity:1;visibility:visible;transition:opacity calc(120ms*var(--k)) var(--e)}
+/* Кнопки в строке: выключенные приглушены, включённые — в цвете акцента. */
+.omni .ib{color:var(--t3);border-radius:calc(var(--r) - 2px)}
+.omni .ib:hover{background:var(--s2);color:var(--t1)}
+.omni .ib.on{color:var(--acc)}
+.omni.find .ds{display:none}
+
+/* Значки расширений стоят прямо в ряду кнопок: сколько их влезает, решает ui/barfit.js. */
+.extension-actions{display:contents}
+.extension-action{flex:none}
+.extension-action img{width:18px;height:18px;object-fit:contain;pointer-events:none}
+.extension-action[aria-pressed=true]{background:color-mix(in oklab,var(--acc) 20%,transparent)}
+.acts{position:relative;display:flex;gap:1px}
+.app.no-ai-btn #aiBtn{display:none}
+[data-layout=side] .acts{justify-content:flex-start;padding:2px 0}
+/* Не влезла в узкое окно — в меню «»» (ui/barfit.js): невидима и стоит на месте «»»,
+   поэтому её окошко (загрузки, WARP, обновление, расширение) открывается у «»». */
+.acts .fold{position:absolute;top:50%;right:var(--fold-r,0px);translate:0 -50%;visibility:hidden;pointer-events:none}
+/* Точка на «»»: в меню ушла плашка («Обновить», «Что нового», ответ разработчика). */
+.more{position:relative}
+.more.dot::after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 1.5px var(--bg);pointer-events:none}
+.actm .tm-i.acc,.actm .tm-i.acc .tm-ic{color:var(--acc)}
+.actm .tm-ic img{width:16px;height:16px;object-fit:contain}
+
+/* Кнопки окна не сжимаются и лежат поверх соседей: что бы ни случилось с панелью, они видны и нажимаются. */
+.wc{position:relative;z-index:1;display:flex;align-self:stretch;flex:none}
+.wc button{width:46px;display:grid;place-items:center;color:var(--t2);transition:background-color var(--d1),color var(--d1)}
+.wc button:hover{background:var(--s1);color:var(--t1)}
+.wc .close:hover{background:#c42b1c;color:#fff}
+.wc .i.cap{stroke-linecap:butt;stroke-linejoin:miter}
+.wc .i.cap>*{vector-effect:none}
+[data-layout=side] .wc{align-self:center}
+[data-layout=side] .wc button{width:30px;height:30px;border-radius:calc(var(--r)*.7)}
+/* Пометка окна инкогнито — у кнопок окна, в любой раскладке; сбоку — только значок. */
+.incog{display:none}
+[data-incognito] .incog{display:flex;align-items:center;gap:6px;align-self:center;height:26px;margin-right:6px;padding:0 10px 0 8px;border-radius:999px;background:color-mix(in oklab,var(--acc) 14%,transparent);color:var(--acc);font-size:calc(var(--fs) - .5px);font-weight:550;white-space:nowrap}
+.incog .i{width:16px;height:16px}
+[data-layout=side] .incog{padding:0 5px;margin-right:2px}
+[data-layout=side] .incog-t{display:none}
+/* Чего в окне инкогнито нет: AI Mode и двойной поиск (панель ИИ живёт в обычном профиле),
+   расширения, а на новой вкладке — плитки, история и помощник по настройкам. */
+[data-incognito] :is(#aiBtn,#dsBtn,#extensionActions,#chromeExtensionInstall,#extensionsBtn,#tiles,.nt-hist,.nt-help){display:none!important}
+
+/* ---------- подсказки ---------- */
+.sug{position:fixed;z-index:20;display:flex;flex-direction:column;padding:5px;background:var(--s1);border-radius:calc(var(--r) + 2px);box-shadow:var(--shadow);opacity:0;transform:translateY(-4px) scale(.985);transform-origin:top center;pointer-events:none;transition:opacity var(--d2) var(--e),transform var(--d2) var(--e)}
+.sug.up{transform:translateY(4px) scale(.985);transform-origin:bottom center}
+.sug.on{opacity:1;transform:none;pointer-events:auto}
+.si{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:calc(var(--r)*.75);color:var(--t2);min-width:0}
+.si .i{color:var(--t3)}
+.st{color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;max-width:60%}
+.ss{color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0}
+.si.q .st{max-width:none;flex:1 1 auto}
+.si.q .st{color:var(--t2)}
+.si.q .st b{font-weight:650;color:var(--t1)}
+.si kbd{font:inherit;font-size:11px;color:var(--t3);flex:none}
+.si.on{background:var(--s2)}
+.si.on .i{color:var(--acc)}
+.sug.anim .si{animation:rise var(--d2) var(--e) both}
+.sug.anim .si:nth-child(2){animation-delay:calc(25ms*var(--k))}
+.sug.anim .si:nth-child(3){animation-delay:calc(50ms*var(--k))}
+.sug.anim .si:nth-child(4){animation-delay:calc(75ms*var(--k))}
+.sug.anim .si:nth-child(5){animation-delay:calc(100ms*var(--k))}
+.sug.anim .si:nth-child(n+6){animation-delay:calc(125ms*var(--k))}
+
+/* ---------- новая вкладка (ui/newtab.js) ---------- */
+/* Подложка плиток контрастна теме: на тёмной она светлая, и тёмные значки (GitHub, X, Vercel) видны.
+   Размеры — от области новой вкладки (контейнер nt): она бывает узкой рядом с панелью ИИ и низкой в маленьком окне. */
+.newtab{
+  --nt-plate:oklch(.93 calc(var(--c)/2) var(--h));--nt-ring:0 1px 2px rgb(0 0 0/.3);--nt-lift:0 14px 24px -10px rgb(0 0 0/.65);
+  --nt-field:var(--omni-bg,var(--s1));--nt-field-sh:0 0 0 1px var(--line);--nt-glow:17%;
+  position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:20px 20px calc(20px + 6vh);overflow:hidden auto;container:nt/size}
+/* OLED: свечение меньше и слабее — края остаются чёрными. */
+[data-mode=dark][data-oled=true] .newtab{--nt-plate:oklch(.9 0 0);--nt-glow:10%;--nt-glow-w:min(760px,120%)}
+[data-mode=light] .newtab{
+  --nt-plate:#fff;--nt-ring:0 0 0 1px var(--line),0 2px 6px -2px rgb(0 0 0/.12);--nt-lift:0 0 0 1px var(--line),0 14px 22px -10px rgb(0 0 0/.25);
+  --nt-field:var(--omni-bg,#fff);--nt-field-sh:0 0 0 1px var(--line),0 8px 22px -14px rgb(0 0 0/.22);--nt-glow:12%}
+.content.nt .newtab{display:flex;animation:fade var(--d3) var(--e) both}
+.newtab::-webkit-scrollbar{width:10px}
+.newtab::-webkit-scrollbar-thumb{background:var(--s3);border-radius:5px;border:3px solid transparent;background-clip:padding-box}
+/* Свечение акцентом, как на экране приветствия. Проявляется один раз при открытии и
+   чуть разгорается, пока печатают: без бесконечной анимации, окно не перерисовывается зря. */
+.nt-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;animation:fade calc(1600ms*var(--k)) var(--e) both}
+@keyframes ntGlow{from{transform:scale(.8)}}
+.nt-glow{position:absolute;left:50%;top:34%;width:var(--nt-glow-w,min(1100px,170%));aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in oklab,var(--acc) var(--nt-glow),transparent),transparent);opacity:.85;animation:ntGlow calc(1600ms*var(--k)) var(--e) both;transition:opacity var(--d3),scale calc(900ms*var(--k)) var(--e)}
+.newtab:has(#ntInput:focus) .nt-glow{opacity:1;scale:1.06}
+.nt-main{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;margin:auto 0}
+.clock{font-size:clamp(40px,min(max(10cqw,50px),14cqh),88px);font-weight:300;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1.08}
+.date{margin-top:2px;color:var(--t3)}
+.date::first-letter{text-transform:uppercase}
+.nt-search{display:flex;align-items:center;gap:12px;width:min(600px,100%);height:50px;margin-top:clamp(16px,4.5cqh,32px);padding:0 18px 0 17px;border-radius:calc(var(--r) + 10px);background:var(--nt-field);box-shadow:var(--nt-field-sh);color:var(--t3);cursor:text;transition:box-shadow var(--d2),background-color var(--d3)}
+.nt-search:focus-within{box-shadow:0 0 0 1.5px color-mix(in oklab,var(--acc) 75%,transparent),0 14px 34px -18px color-mix(in oklab,var(--acc) 60%,transparent)}
+.nt-search .i{width:18px;height:18px;transition:color var(--d2)}
+.nt-search:focus-within .i{color:var(--acc)}
+#ntInput{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--t1);font-size:calc(var(--fs) + 2.5px);padding:0;user-select:text}
+#ntInput::placeholder{color:var(--t3)}
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 8px;width:min(100%,calc(4*var(--tw) + 3*8px));margin-top:clamp(14px,4.5cqh,34px);--tw:88px;--pw:60px}
+.tiles:empty{display:none}
+.tile{position:relative;width:var(--tw)}
+.tile.in{animation:pop var(--d3) var(--sp) both}
+.tile.out{opacity:0;transform:scale(.8);pointer-events:none;transition:opacity var(--d2),transform var(--d2) var(--e)}
+.tile-go{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;padding:6px 0 5px;border-radius:var(--r);color:var(--t2);font-size:11.5px;outline:0}
+.plate{position:relative;display:grid;place-items:center;width:var(--pw);height:var(--pw);border-radius:calc(var(--r) + 8px);background:var(--nt-plate);box-shadow:var(--nt-ring);transition:transform var(--d2) var(--sp),box-shadow var(--d2)}
+.plate b{font-size:calc(var(--pw)*.4);font-weight:650;line-height:1;color:var(--f)}
+.plate img{position:absolute;width:calc(var(--pw)/2);height:calc(var(--pw)/2);object-fit:contain;opacity:0;transition:opacity var(--d2)}
+.plate.lo img{width:calc(var(--pw)*.4);height:calc(var(--pw)*.4)}
+.plate.ok b{visibility:hidden}
+.plate.ok img{opacity:1}
+.plate.now img{transition:none}
+.tl{max-width:calc(var(--tw) - 4px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color var(--d1)}
+.tile:hover .plate,.tile-go:focus-visible .plate{transform:translateY(-3px);box-shadow:var(--nt-lift)}
+.tile-go:focus-visible .plate{box-shadow:var(--nt-lift),0 0 0 2px var(--acc)}
+.tile:hover .tl,.tile-go:focus-visible .tl{color:var(--t1)}
+.tile-go:active .plate{transform:translateY(-1px) scale(.95);transition-duration:var(--d1)}
+.tile-x{position:absolute;top:-1px;right:calc((var(--tw) - var(--pw))/2 - 10px);width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--s2);color:var(--t2);box-shadow:0 0 0 2px var(--pg),0 2px 6px rgb(0 0 0/.2);opacity:0;transform:scale(.5);pointer-events:none;transition:opacity var(--d1),transform var(--d2) var(--sp),background-color var(--d1),color var(--d1)}
+.tile-x .i{width:11px;height:11px;stroke-width:2.2}
+.tile:hover .tile-x,.tile-x:focus-visible{opacity:1;transform:translateY(-3px);pointer-events:auto}
+.tile-x:hover{background:var(--s3);color:var(--t1)}
+/* Закреплённая плитка: гвоздик в углу значка. Открыто меню плитки — она приподнята, как под курсором. */
+.tile-pin{position:absolute;right:-5px;bottom:-5px;display:none;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--s2);color:var(--acc);box-shadow:0 0 0 2px var(--pg)}
+.tile-pin .i{width:11px;height:11px;stroke-width:2.1}
+.tile.pinned .tile-pin{display:grid}
+.tile.ctx .plate{transform:translateY(-3px);box-shadow:var(--nt-lift)}
+.tile.ctx .tl{color:var(--t1)}
+/* Плитка «+»: пунктирная рамка вместо значка сайта. */
+.tile-add .plate{background:transparent;box-shadow:none;outline:1.5px dashed color-mix(in oklab,var(--t3) 60%,transparent);outline-offset:-1.5px;color:var(--t3);transition:transform var(--d2) var(--sp),outline-color var(--d2),color var(--d2),background-color var(--d2)}
+.tile-add .plate .i{width:22px;height:22px}
+.tile-add:hover .plate,.tile-add .tile-go:focus-visible .plate{outline-color:var(--acc);color:var(--acc);background:color-mix(in oklab,var(--acc) 8%,transparent);box-shadow:none}
+.tile-add .tl{color:var(--t3)}
+/* «Добавить сайт» и «Изменить…» у плитки. */
+.dlp.ntp{padding:12px 6px 10px}
+.dlp.ntp.up{transform-origin:bottom center}
+.ntp-f{display:flex;flex-direction:column;gap:5px;margin:10px 8px 0;color:var(--t2);font-size:calc(var(--fs) - 1px)}
+.ntp-f input[type=text]{height:34px;background:var(--bg);color:var(--t1);border:0;border-radius:calc(var(--r)*.75);padding:0 11px;outline:0;box-shadow:inset 0 0 0 1px var(--line);font-size:var(--fs);transition:box-shadow var(--d1);user-select:text;min-width:0}
+.ntp-f input[type=text]:hover{box-shadow:inset 0 0 0 1px var(--s3)}
+.ntp-f input[type=text]:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.ntp-f input[type=text].bad{box-shadow:inset 0 0 0 2px #e5484d}
+.ntp-err{margin:6px 8px 0;color:#e5484d;font-size:calc(var(--fs) - 1.5px)}
+.ntp .xap-acts{margin-top:14px}
+.ntp.on>*{animation:rise var(--d2) var(--e) both}
+.ntp.on>:nth-child(n+2){animation-delay:calc(30ms*var(--k))}
+.nt-empty{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:clamp(18px,5cqh,38px);animation:rise var(--d3) var(--e) both}
+.nt-imp{display:inline-flex;align-items:center;gap:9px;height:38px;padding:0 17px 0 14px;border-radius:999px;background:color-mix(in oklab,var(--acc) 14%,transparent);color:var(--acc);font-weight:550;transition:background-color var(--d1),transform var(--d1) var(--e),opacity var(--d1)}
+.nt-imp:hover{background:color-mix(in oklab,var(--acc) 22%,transparent)}
+.nt-imp:active{transform:scale(.97)}
+.nt-imp .i{width:16px;height:16px}
+.nt-imp.busy{opacity:.75;pointer-events:none}
+.nt-imp.busy .i{animation:pulse calc(1000ms*max(var(--k),.5)) ease-in-out infinite}
+.nt-alt{margin-top:-8px;padding:2px 6px;border-radius:6px;color:var(--t3);font-size:11.5px;transition:color var(--d1)}
+.nt-alt:hover{color:var(--t1)}
+.nt-note{max-width:440px;color:var(--t2);text-align:center;font-size:12px;line-height:1.45}
+.nt-keys{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;color:var(--t3);font-size:12px}
+.nt-keys span{display:inline-flex;align-items:center;gap:3px}
+.nt-keys kbd{margin:0;min-width:22px;height:20px;padding:0 5px;font-size:10.5px;color:var(--t2)}
+.nt-keys kbd+kbd{margin-right:5px}
+.nt-undo{position:absolute;left:50%;bottom:18px;display:flex;align-items:center;gap:8px;height:36px;padding:0 4px 0 14px;border-radius:999px;background:var(--s2);color:var(--t2);box-shadow:var(--shadow);white-space:nowrap;translate:-50% 0;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity var(--d2),transform var(--d2) var(--e)}
+.nt-undo.on{opacity:1;transform:none;pointer-events:auto}
+.nt-undo button{height:28px;padding:0 12px;border-radius:999px;color:var(--acc);font-weight:600;transition:background-color var(--d1)}
+.nt-undo button:hover{background:color-mix(in oklab,var(--acc) 14%,transparent)}
+/* Новая вкладка инкогнито: вместо плиток — что здесь не сохраняется. */
+.nt-incog{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:470px;margin-top:clamp(18px,5cqh,38px);color:var(--t2);text-align:center;font-size:12.5px;line-height:1.5;animation:rise var(--d3) var(--e) both}
+.nt-incog-h{display:inline-flex;align-items:center;gap:8px;color:var(--t1);font-size:15px}
+.nt-incog-h .i{width:22px;height:22px;color:var(--acc)}
+.nt-incog p{margin:0}
+/* Низкое окно: плитки мельче, без подписей и в один ряд, если влезают. */
+@container nt (max-height:430px){
+  .tiles{--tw:64px;--pw:52px;gap:6px;width:min(100%,calc(8*var(--tw) + 7*6px))}
+  .tl{display:none}
+  .tile-go{padding:5px 0 3px}
+  .nt-search{height:44px}
+}
+/* Совсем низкое: один ряд плиток, что не влезло — не показываем. */
+@container nt (max-height:300px){
+  .tiles{max-height:72px;padding-top:6px;overflow:hidden;margin-top:4px}
+  .nt-search{margin-top:12px}
+}
+/* Узко (рядом открыта панель ИИ): плитки чуть меньше, всё ещё по четыре в ряд. */
+@container nt (max-width:440px){
+  .tiles{--tw:74px;--pw:54px}
+  .nt-search{height:46px;padding:0 14px}
+}
+.sleeping{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 24px 6vh;color:var(--t3);text-align:center}
+.content.zz .sleeping{display:flex;animation:fade var(--d3) both}
+.wk-fav .fav{width:44px;height:44px;border-radius:13px;font-size:18px}
+.wk-fav .fav .i{width:22px;height:22px}
+.wk-name{max-width:min(460px,100%);color:var(--t1);font-size:calc(var(--fs)*1.2);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-note{display:flex;align-items:center;gap:6px;animation:pulse calc(1.6s*var(--k)) ease-in-out infinite}
+
+/* ---------- панель ИИ ---------- */
+.resizer{width:var(--gap);min-width:6px;flex:none;cursor:col-resize;display:none;position:relative}
+.resizer::after{content:"";position:absolute;top:50%;left:50%;width:3px;height:36px;margin:-18px 0 0 -1.5px;border-radius:2px;background:var(--s3);opacity:0;transition:opacity var(--d1)}
+.resizer:hover::after,.resizer.drag::after{opacity:1}
+.app.ai-open .resizer{display:block}
+.ai{display:none;flex-direction:column;width:min(var(--ai-w),65vw);flex:none;background:var(--s1);border-radius:var(--r);overflow:hidden;min-height:0}
+.app.ai-open .ai{display:flex;animation:slide var(--d3) var(--e) both}
+.ai-head{display:flex;align-items:center;gap:7px;height:36px;padding:0 6px 0 12px;color:var(--t2);flex:none}
+.ai-title{display:flex;align-items:center;gap:7px;color:var(--t1)}
+.ai-title .i{color:var(--acc)}
+.pdot{width:6px;height:6px;border-radius:50%;background:var(--t3);transition:background-color var(--d2)}
+.pdot.on{background:#2fb67c}
+.pdot.down{background:#e5484d}
+.ai-body{position:relative;flex:1;min-height:0;background:var(--pg)}
+.ai-skel{position:absolute;inset:18px;display:flex;flex-direction:column;gap:12px}
+.ai-skel i{height:8px;border-radius:4px;background:var(--s2);animation:pulse 1.2s ease-in-out infinite}
+.ai-body.ready .ai-skel{display:none}
+.ai-skel i:nth-child(1){width:70%}.ai-skel i:nth-child(2){width:92%}.ai-skel i:nth-child(3){width:84%}.ai-skel i:nth-child(4){width:48%}
+
+/* ---------- общие элементы управления ---------- */
+.srow{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:62px;padding:12px 0}
+.srow.col{flex-direction:column;align-items:stretch;justify-content:center;gap:12px;padding:14px 0 16px}
+.card .srow+.srow{border-top:1px solid var(--line)}
+.sl{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sl b{font-weight:500;font-size:calc(var(--fs) + 1.5px);color:var(--t1)}
+.sl small,.ln small{color:var(--t3);font-size:12px;line-height:1.4}
+.sc{display:flex;align-items:center;gap:12px;flex:none}
+.inline{display:flex;gap:8px;flex:1}
+.sheet input[type=text],.onb input[type=text],.sheet textarea,.sheet select{height:36px;background:var(--bg);border:0;border-radius:calc(var(--r)*.75);padding:0 12px;outline:0;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow var(--d1);user-select:text;min-width:0}
+.sheet select{min-width:160px;padding:0 8px 0 12px}
+.sheet input[type=text]:hover,.onb input[type=text]:hover,.sheet textarea:hover,.sheet select:hover{box-shadow:inset 0 0 0 1px var(--s3)}
+.sheet input[type=text]:focus,.onb input[type=text]:focus,.sheet textarea:focus,.sheet select:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.sheet input[type=text].bad{box-shadow:inset 0 0 0 2px #e5484d}
+.inline input[type=text]{flex:1;width:100%}
+.sheet textarea{height:auto;padding:10px 12px;width:100%;min-height:110px;resize:vertical;font:12px/1.55 ui-monospace,"Cascadia Code",Consolas,monospace}
+.sheet .css-cut{display:block;margin-top:6px;color:var(--t3);font-size:.92em}
+/* Ползунок: толстая дорожка, заливка акцентом, над бегунком — пузырёк со значением. */
+.rng{position:relative;display:inline-flex;align-items:center;flex:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:200px;height:28px;background:transparent;margin:0;outline:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--acc)) 0/var(--fill,0%) 100% no-repeat,var(--s3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgb(0 0 0/.08),0 1px 4px rgb(0 0 0/.35);transition:transform var(--d1) var(--sp),box-shadow var(--d1)}
+input[type=range]:hover::-webkit-slider-thumb,.rng.drag input::-webkit-slider-thumb{box-shadow:0 0 0 1px rgb(0 0 0/.08),0 1px 4px rgb(0 0 0/.35),0 0 0 7px color-mix(in oklab,var(--acc) 24%,transparent)}
+.rng.drag input::-webkit-slider-thumb{transform:scale(1.1)}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--s1),0 0 0 4px var(--acc)}
+input.hue::-webkit-slider-runnable-track{background:linear-gradient(90deg,oklch(.7 .15 0),oklch(.7 .15 60),oklch(.7 .15 120),oklch(.7 .15 180),oklch(.7 .15 240),oklch(.7 .15 300),oklch(.7 .15 360))}
+output{min-width:40px;text-align:right;color:var(--t2);font-variant-numeric:tabular-nums}
+.bub{position:absolute;bottom:calc(50% + 17px);left:calc(10px + (100% - 20px)*var(--p,0));min-width:0;padding:4px 9px;border-radius:8px;background:var(--acc);color:var(--acc-fg);font:600 12px/1.25 var(--font);text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 6px 16px -6px rgb(0 0 0/.5);pointer-events:none;opacity:0;transform:translateX(-50%) translateY(5px) scale(.8);transform-origin:50% 100%;transition:opacity var(--d1),transform var(--d2) var(--sp);z-index:3}
+.bub::after{content:"";position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--acc)}
+.rng:hover .bub,.rng.drag .bub,.rng:has(input:focus-visible) .bub{opacity:1;transform:translateX(-50%)}
+/* Переключатель: выкл — контур и маленький серый кружок, вкл — заливка акцентом и контрастный кружок. */
+.tg{-webkit-appearance:none;appearance:none;position:relative;flex:none;margin:0;width:46px;height:28px;border-radius:14px;background:var(--s2);box-shadow:inset 0 0 0 2px var(--t3);outline:0;transition:background-color var(--d2),box-shadow var(--d2)}
+.tg::after{content:"";position:absolute;top:5px;left:5px;width:18px;height:18px;border-radius:50%;background:var(--t3);transform:scale(.72);transition:transform var(--d2) var(--sp),background-color var(--d2)}
+.tg:hover::after{transform:scale(.84)}
+.tg:checked{background:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.tg:checked::after{background:var(--acc-fg);transform:translateX(18px);box-shadow:0 1px 3px rgb(0 0 0/.25)}
+.tg:focus-visible,.seg button:focus-visible,.chip:focus-visible,.ssec .btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{display:inline-flex;gap:2px;padding:3px;background:var(--bg);border-radius:calc(var(--r) + 1px);box-shadow:inset 0 0 0 1px var(--line)}
+.seg button{height:32px;padding:0 14px;border-radius:calc(var(--r)*.75);color:var(--t2);font-weight:500;transition:background-color var(--d1),color var(--d1)}
+.seg button:hover{background:var(--s2);color:var(--t1)}
+.seg button.on{background:var(--acc);color:var(--acc-fg)}
+/* Пилюли выбора (поисковая система): выбранная залита акцентом и с галочкой. */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:99px;background:var(--bg);color:var(--t2);font-weight:500;box-shadow:inset 0 0 0 1px var(--line);transition:background-color var(--d1),color var(--d1),box-shadow var(--d1),transform var(--d1) var(--e)}
+.chip .i{display:none;width:15px;height:15px;stroke-width:2.4;margin-left:-3px}
+.chip:hover{background:var(--s2);color:var(--t1)}
+.chip:active{transform:scale(.97)}
+.chip.open{color:var(--t1);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.chip.on{background:var(--acc);color:var(--acc-fg);box-shadow:none}
+.chip.on .i{display:block}
+.ua-str{display:block;padding:8px 10px;border-radius:8px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font:11.5px/1.5 ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;color:var(--t2);word-break:break-all;user-select:all;cursor:text}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:32px;padding:0 14px;border-radius:calc(var(--r)*.75);background:var(--s2);color:var(--t1);white-space:nowrap;transition:background-color var(--d1),transform var(--d1) var(--e),opacity var(--d1)}
+.btn:hover{background:var(--s3)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--acc);color:var(--acc-fg)}
+.btn.primary:hover{background:color-mix(in oklab,var(--acc) 88%,var(--t1))}
+.btn.ghost{background:transparent;color:var(--t2)}
+.btn.ghost:hover{background:var(--s2);color:var(--t1)}
+.btn.big{height:42px;padding:0 22px;font-size:14px;border-radius:var(--r)}
+.btn:disabled{opacity:.6}
+.btn .i{width:16px;height:16px}
+.btn.busy{pointer-events:none;color:transparent;position:relative}
+.btn.busy::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-color:var(--acc-fg) var(--acc-fg) transparent transparent;animation:spin .7s linear infinite}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+kbd{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 6px;margin:0 2px;border-radius:6px;background:var(--s2);box-shadow:inset 0 -1.5px 0 var(--s3);color:var(--t1);font:500 11px/1 var(--font)}
+.swatches{display:flex;gap:9px;align-items:center}
+.sw{position:relative;width:26px;height:26px;border-radius:50%;background:var(--sw);box-shadow:inset 0 0 0 1px rgb(127 127 127/.3);transition:transform var(--d1) var(--sp);flex:none}
+.sw:hover{transform:scale(1.12)}
+.sw.on{box-shadow:0 0 0 2px var(--s1),0 0 0 4px var(--sw)}
+.sw.own{overflow:hidden;background:conic-gradient(#f55,#fd4,#5d5,#4dd,#55f,#d4d,#f55)}
+.sw.own input{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);opacity:0;border:0;padding:0}
+.pill-v{padding:7px 13px;border-radius:99px;background:var(--s2);color:var(--t1);font-weight:500}
+.ssec .btn:not(.big),.onb-cardw .btn{height:36px;padding:0 16px}
+
+/* ---------- карточки тем и раскладок ---------- */
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.preset{display:flex;flex-direction:column;gap:8px;padding:7px;border-radius:calc(var(--r) + 2px);background:var(--bg);color:var(--t1);text-align:left;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow var(--d2),transform var(--d2) var(--e)}
+.preset:hover{transform:translateY(-2px)}
+.preset.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.pv{display:flex;align-items:stretch;gap:4px;height:58px;padding:5px;border-radius:calc(var(--r)*.8);background:var(--bg);overflow:hidden}
+.preset.big .pv{height:76px}
+.pv .a{flex:0 0 26%;display:flex;flex-direction:column;gap:4px;padding:4px;border-radius:5px;background:var(--s1)}
+.pv .a b{height:5px;border-radius:3px;background:var(--s3)}
+.pv .a b:first-child{background:var(--acc);opacity:.85}
+.pv .b{flex:1;display:flex;flex-direction:column;gap:5px;padding:7px;border-radius:5px;background:var(--pg)}
+.pv .b b{height:5px;border-radius:3px;background:var(--s2)}
+.pv .b b:last-child{width:60%}
+.pv{position:relative}
+.pv .c{position:absolute;right:9px;bottom:9px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.pn{display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:0 3px 1px}
+.pn .ok{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--acc);color:var(--acc-fg);opacity:0;transform:scale(.4);transition:opacity var(--d2),transform var(--d2) var(--sp)}
+.pn .ok .i{width:12px;height:12px;stroke-width:1.75px}
+.preset.on .ok{opacity:1;transform:none}
+.lcards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lcard{display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:calc(var(--r) + 2px);background:var(--bg);text-align:left;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow var(--d2),transform var(--d2) var(--e)}
+.lcard:hover{transform:translateY(-2px)}
+.lcard.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.ln{display:flex;flex-direction:column;gap:3px}
+.ln b{font-weight:500}
+.lmini{position:relative;height:74px;border-radius:calc(var(--r)*.8);background:var(--s1);overflow:hidden}
+.lmini i{position:absolute;border-radius:4px;transition:all var(--d3) var(--e)}
+.lmini .t{left:6px;right:6px;top:6px;height:9px;background:var(--s3)}
+.lmini .s{display:none}
+.lmini .p{left:6px;right:6px;top:21px;bottom:6px;background:var(--pg)}
+.lmini[data-l=two] .t{height:6px}
+.lmini[data-l=two] .p{top:26px}
+.lmini[data-l=two]::after{content:"";position:absolute;left:30%;right:30%;top:15px;height:7px;border-radius:4px;background:var(--s2)}
+.lmini[data-l=side] .t{display:none}
+.lmini[data-l=side] .s{display:block;left:6px;top:6px;bottom:6px;width:26%;background:var(--s3)}
+.lmini[data-l=side] .p{left:calc(26% + 12px);top:6px}
+/* Панель снизу — и на карточках одной и двух строк. */
+[data-bar=bottom] .lmini[data-l=one] .t{top:calc(100% - 15px)}
+[data-bar=bottom] .lmini[data-l=one] .p{top:6px;bottom:21px}
+[data-bar=bottom] .lmini[data-l=two] .t{top:calc(100% - 12px)}
+[data-bar=bottom] .lmini[data-l=two] .p{top:6px;bottom:26px}
+[data-bar=bottom] .lmini[data-l=two]::after{top:calc(100% - 22px)}
+.lcards.compact .ln small{display:none}
+.lcards.compact .lmini{height:56px}
+
+/* ---------- живое превью браузера ---------- */
+.pvw{height:190px;border-radius:calc(var(--r) + 4px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);padding:8px;display:flex;flex-direction:column;gap:6px;margin-bottom:6px;overflow:hidden}
+.pvw i,.pvw b{display:block;transition:all var(--d3) var(--e)}
+.pvw-bar{display:flex;align-items:center;gap:6px;height:22px;flex:none}
+.pvw-nav{width:30px;height:8px;border-radius:4px;background:var(--s3)}
+.pvw-tabs{display:flex;gap:4px;flex:1}
+.pvw-tabs i{width:46px;height:18px;border-radius:calc(var(--r)*.6)}
+.pvw-tabs i.on{background:var(--s1);width:84px}
+.pvw-omni{width:34%;height:18px;border-radius:calc(var(--r)*.7);background:var(--s1)}
+.pvw-dot{width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.pvw-main{flex:1;display:flex;gap:var(--gap);min-height:0}
+.pvw .pvw-side{display:none;width:24%;flex-direction:column;gap:5px}
+.pvw-side b{height:14px;border-radius:calc(var(--r)*.6);background:var(--s1)}
+.pvw-side b:first-child{background:var(--s2)}
+.pvw-page{flex:1;border-radius:var(--r);background:var(--pg);padding:14px;display:flex;flex-direction:column;gap:7px}
+.pvw-page b{height:7px;border-radius:4px;background:var(--s2)}
+.pvw-page b:first-child{width:40%;height:10px;background:var(--acc);opacity:.85}
+.pvw-page b:nth-child(3){width:85%}
+.pvw-page b:last-child{width:55%}
+.pvw-ai{width:28%;border-radius:var(--r);background:var(--s1);padding:10px;display:flex;flex-direction:column;gap:6px}
+.pvw-ai b{height:6px;border-radius:3px;background:var(--s3)}
+.pvw-ai b:last-child{width:60%}
+.pvw[data-l=side] .pvw-bar{display:none}
+.pvw[data-l=side] .pvw .pvw-side,.pvw[data-l=side] .pvw-side{display:flex}
+.pvw[data-l=two] .pvw-bar{height:40px;flex-wrap:wrap;align-content:space-between}
+.pvw[data-l=two] .pvw-tabs{flex:1 0 70%}
+.pvw[data-l=two] .pvw-omni{flex:1 0 60%;order:3}
+.pvw[data-bar=bottom]:not([data-l=side]){flex-direction:column-reverse}
+.pvw[data-bar=bottom][data-l=two] .pvw-bar{flex-wrap:wrap-reverse}
+
+/* Где панель: макет окна, панель на нём можно перетащить вверх или вниз (ui/settings.js). */
+.bpos-row .sl{flex:1}
+.bpos-row .seg{align-self:flex-start;margin-top:10px}
+.bpos{position:relative;width:216px;height:128px;flex:none;border-radius:calc(var(--r) + 2px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;touch-action:none;user-select:none}
+.bpos i,.bpos b{display:block}
+.bpos-page{position:absolute;left:8px;right:8px;top:32px;bottom:8px;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:calc(var(--r)*.7);background:var(--pg);transition:top var(--d3) var(--e),bottom var(--d3) var(--e)}
+.bpos-page b{height:6px;border-radius:3px;background:var(--s2)}
+.bpos-page b:first-child{width:42%;height:8px;background:var(--acc);opacity:.85}
+.bpos-page b:last-child{width:62%}
+[data-bar=bottom] .bpos-page{top:8px;bottom:32px}
+/* Пока панель тянут, страница расступается: видны оба места, куда её можно поставить. */
+.bpos.drag .bpos-page{top:32px;bottom:32px}
+.bpos-zone{position:absolute;left:4px;right:4px;height:28px;border-radius:calc(var(--r)*.7);box-shadow:inset 0 0 0 1.5px transparent;transition:box-shadow var(--d2),background-color var(--d2)}
+.bpos-zone.t{top:2px}
+.bpos-zone.b{bottom:2px}
+.bpos.drag .bpos-zone{box-shadow:inset 0 0 0 1.5px var(--line)}
+.bpos.drag .bpos-zone.hot{box-shadow:inset 0 0 0 1.5px var(--acc);background:color-mix(in oklab,var(--acc) 12%,transparent)}
+.bpos-bar{position:absolute;left:6px;right:6px;top:6px;height:22px;z-index:1;display:flex;align-items:center;gap:4px;padding:0 6px;border-radius:calc(var(--r)*.6);cursor:grab;transition:top var(--d3) var(--e),background-color var(--d2),box-shadow var(--d2)}
+[data-bar=bottom] .bpos-bar{top:calc(100% - 28px)}
+.bpos-bar:hover,.bpos-bar:focus-visible{background:var(--s1)}
+.bpos.drag .bpos-bar{cursor:grabbing;background:var(--s1);box-shadow:var(--shadow);transition:none}
+.bpos-bar .n{width:16px;height:6px;border-radius:3px;background:var(--s3)}
+.bpos-bar .tb{width:22px;height:14px;border-radius:calc(var(--r)*.45);background:var(--s2)}
+.bpos-bar .tb.on{width:38px;background:var(--s3)}
+.bpos-bar .o{flex:1;height:14px;margin-left:6px;border-radius:calc(var(--r)*.5);background:var(--s2)}
+.bpos-bar .d{width:7px;height:7px;border-radius:50%;background:var(--acc)}
+
+/* ---------- лист настроек ---------- */
+.main{position:relative}
+/* Лист — содержимое вкладки «Настройки»: закрывает контент и место панели ИИ (она на этой
+   вкладке спрятана), а полоса вкладок остаётся на виду и в боковой раскладке. */
+.sheet{position:absolute;top:0;left:var(--gap);right:var(--gap);bottom:var(--gap);z-index:15;display:none}
+[data-layout=side] .sheet{top:var(--gap);left:calc(var(--gap) + var(--side-at) + var(--side-m))}
+.app[data-bar=bottom]:not([data-layout=side]) .sheet{top:var(--gap);bottom:0}
+.sheet.on{display:block;animation:sheetIn var(--d3) var(--e) both}
+@keyframes sheetIn{from{opacity:0;transform:translateY(10px) scale(.985)}}
+.sheet-card{display:grid;grid-template-columns:232px minmax(0,1fr);height:100%;background:var(--s1);border-radius:calc(var(--r) + 4px);overflow:hidden;box-shadow:var(--shadow)}
+.snav{display:flex;flex-direction:column;gap:2px;padding:14px 10px;background:color-mix(in oklab,var(--s1) 55%,var(--bg));min-height:0}
+.snav-head{display:flex;align-items:center;gap:10px;padding:2px 6px 12px}
+.snav-head svg{border-radius:8px;flex:none}
+.snav-head span{display:flex;flex-direction:column;line-height:1.2}
+.snav-head b{font-weight:600;font-size:14px}
+.snav-head small{color:var(--t3)}
+.sfind{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;margin:0 2px 10px;border-radius:calc(var(--r)*.8);background:var(--bg);color:var(--t3);box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow var(--d1)}
+.sfind:focus-within{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.sfind .i{width:14px;height:14px}
+.sfind input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:0!important;box-shadow:none!important;color:var(--t1);user-select:text}
+.snav-b{display:flex;align-items:center;gap:11px;height:40px;padding:0 10px;font-size:calc(var(--fs) + 1px);border-radius:calc(var(--r)*.8);color:var(--t2);text-align:left;transition:background-color var(--d1),color var(--d1)}
+.snav-b:hover{background:var(--s2);color:var(--t1)}
+.snav-b.on{background:var(--s2);color:var(--t1)}
+.snav-b.on .i{color:var(--acc)}
+.sheet.searching .snav-b.on{background:transparent;color:var(--t2)}
+.sheet.searching .snav-b.on .i{color:inherit}
+.snav-foot{color:var(--t3);font-size:11px;padding:0 8px}
+.sbody{display:flex;flex-direction:column;min-width:0;min-height:0}
+.shead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:22px 26px 6px 32px;flex:none}
+.shead h2{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}
+.shead p{margin:4px 0 0;color:var(--t3)}
+.sscroll{flex:1;overflow:auto;padding:8px 32px 32px}
+.sscroll::-webkit-scrollbar{width:10px}
+.sscroll::-webkit-scrollbar-thumb{background:var(--s3);border-radius:5px;border:3px solid var(--s1)}
+.ssec{max-width:760px}
+.ssec.in{animation:rise var(--d3) var(--e) both}
+.ssec-t{display:none;margin:22px 0 4px;font-size:15px;font-weight:600}
+.sheet.searching .ssec-t{display:block}
+.ssec h4{margin:26px 0 10px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)}
+.card{background:color-mix(in oklab,var(--bg) 50%,var(--s1));border-radius:calc(var(--r) + 2px);padding:2px 20px;margin:10px 0}
+.card.pad{padding:14px}
+.miss{display:none!important}
+.nothing{padding:40px 0;color:var(--t3);text-align:center}
+.ext-actions{display:flex;gap:8px;flex-shrink:0}
+.ext-enter{animation:rise var(--d3) var(--e) both}
+.extension-added>.i{animation:updNudge var(--d3) var(--sp) both}
+.ext-nav,.ext-toggle{display:flex;align-items:center;gap:8px}
+.ext-nav{margin-bottom:12px}
+.ext-status{padding:10px 0;color:var(--t2)}
+.ext-toggle{min-width:0}
+.ext-toggle span{overflow:hidden;text-overflow:ellipsis}
+.ext-dev{margin-top:16px;color:var(--t2)}
+.ext-dev summary{cursor:pointer;margin-bottom:8px}
+.extension-prompt{width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);padding:22px;border:1px solid var(--line);border-radius:var(--r);background:var(--s1);color:var(--t1);overflow:auto}
+.extension-prompt::backdrop{background:rgba(0,0,0,.4)}
+.extension-prompt h2{margin:0 0 8px;font-size:1.35em}
+.extension-prompt p{overflow-wrap:anywhere}
+#extensionPromptName{margin:0 0 16px;font-weight:600}
+.extension-prompt-warn{margin:-6px 0 16px;padding:8px 10px;border-radius:calc(var(--r)*.7);background:color-mix(in oklab,#e5484d 11%,transparent);line-height:1.45}
+.extension-prompt details{font-size:.92em;color:var(--t2)}
+.extension-prompt summary{cursor:pointer}
+.extension-prompt-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+#chromeExtensionInstall:disabled{opacity:.65}
+.note{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;margin:12px 0;border-radius:calc(var(--r) + 2px);background:color-mix(in oklab,var(--acc) 9%,transparent);color:var(--t2);line-height:1.5}
+.note .i{color:var(--acc);margin-top:2px}
+.hero-card{display:flex;align-items:center;gap:16px;padding:16px}
+.hero-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:color-mix(in oklab,var(--acc) 16%,transparent);color:var(--acc);flex:none}
+.hero-ic .i{width:22px;height:22px}
+.hero-t{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.hero-t b{font-weight:500;font-size:14px}
+.hero-t small{color:var(--t3)}
+.hero-t .imp-res,.imp-row .imp-res{color:var(--acc)}
+.imp-row .imp-res.bad,.onb-result.bad{color:#e5484d}
+.imp-head{display:flex;align-items:center;gap:16px;padding:14px 0}
+.imp-card #impList .srow:first-child{border-top:1px solid var(--line)}
+/* Сайты без сна: строки списка ниже обычных, под полем ввода — с чертой. */
+.ns-list .srow{min-height:46px;padding:8px 0;border-top:1px solid var(--line)}
+.ns-list .sl b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Настройки → Безопасность: сайты с решениями, под каждым — его разрешения. */
+.pm-findrow{min-height:58px}
+.pm-find{flex:1;margin:0}
+.pm-site{padding:12px 0 8px;border-top:1px solid var(--line)}
+.pm-findrow[hidden]+#pmSites>.pm-site:first-child,.pm-findrow[hidden]+#pmSites>.srow:first-child{border-top:0}
+.pm-shead{display:flex;align-items:center;gap:10px;min-height:32px}
+.pm-shead .fav{width:20px;height:20px;border-radius:6px;font-size:11px}
+.pm-shead b{font-weight:600;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ssec .pm-shead .btn{height:30px;padding:0 12px}
+.pm-prow{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;padding-left:30px}
+.pm-prow .pm-name{color:var(--t1)}
+.pm-empty{min-height:72px}
+.imp-row{justify-content:flex-start;gap:12px}
+.imp-row .sl{flex:1}
+.bmark{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:color-mix(in oklab,var(--acc) 14%,transparent);color:var(--acc);font-weight:600;font-size:12.5px;letter-spacing:-.02em}
+.btn:not(.primary).busy::after{border-color:var(--acc) var(--acc) transparent transparent}
+.onb-pick{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:560px;margin:0 auto 22px}
+.onb-pick[hidden]{display:none}
+.pick{display:inline-flex;align-items:center;gap:9px;height:40px;padding:0 14px 0 5px;border-radius:999px;background:var(--s1);color:var(--t2);box-shadow:inset 0 0 0 1px var(--line);transition:background-color var(--d1),color var(--d1),box-shadow var(--d1)}
+.pick:hover{background:var(--s2);color:var(--t1)}
+.pick.on{color:var(--t1);background:color-mix(in oklab,var(--acc) 12%,var(--s1));box-shadow:inset 0 0 0 1.5px var(--acc)}
+.pick .ok{display:none;color:var(--acc)}
+.pick .ok .i{width:15px;height:15px}
+.pick.done .ok{display:inline-flex}
+/* «Сообщить о проблеме»: форма раскрывается под строкой с кнопкой. */
+.bug-box{padding:14px 0 16px;border-top:1px solid var(--line)}
+.bug-box[hidden]{display:none}
+.sheet .bug-box textarea{min-height:96px;font:inherit;font-size:calc(var(--fs) + 1px);line-height:1.5}
+.bug-box.drag{margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:calc(var(--r)*.75);background:color-mix(in oklab,var(--acc) 8%,transparent);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.bug-attach{display:flex;align-items:center;gap:12px;margin-top:10px}
+.bug-attach .btn{flex:none}
+.bug-attach .btn .i{width:15px;height:15px}
+.bug-attach small{color:var(--t3);line-height:1.4}
+.bug-files{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}
+.bug-files[hidden]{display:none}
+.bug-file{position:relative;display:flex;align-items:center;gap:10px;min-width:0;height:54px;padding:6px 6px 6px 7px;border-radius:calc(var(--r)*.75);background:var(--s1);box-shadow:inset 0 0 0 1px var(--line);animation:fade var(--d2) both}
+.bug-file .th{position:relative;display:grid;place-items:center;width:40px;height:40px;flex:none;overflow:hidden;border-radius:calc(var(--r)*.5);background:var(--s2);color:var(--t2)}
+.bug-file .th img,.bug-file .th video{width:100%;height:100%;object-fit:cover;display:block}
+.bug-file .th .i{width:18px;height:18px}
+.bug-file .th .play{position:absolute;inset:0;display:grid;place-items:center;color:#fff;background:rgb(0 0 0/.28)}
+.bug-file .th .play .i{width:14px;height:14px}
+.bug-file .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.bug-file .nm b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500;color:var(--t1)}
+.bug-file .nm small{color:var(--t3);font-variant-numeric:tabular-nums}
+.bug-file .bar{position:absolute;left:57px;right:12px;bottom:6px;height:2px;overflow:hidden;border-radius:2px;background:var(--line);opacity:0;transition:opacity var(--d2)}
+.bug-file.copy .bar{opacity:1}
+.bug-file .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width var(--d1)}
+.bug-files-note{grid-column:1/-1;margin:2px 0 0;color:var(--t3);font-size:var(--fs);line-height:1.45}
+.bug-log{display:flex;align-items:center;gap:14px;margin-top:12px;cursor:pointer}
+.bug-log .sl b{font-size:calc(var(--fs) + 1px)}
+.bug-hint{align-self:center;margin-left:auto;color:var(--t3);font-size:calc(var(--fs) - 1px)}
+.msgs{display:flex;flex-direction:column;gap:8px;padding:12px 0 16px;border-top:1px solid var(--line)}
+.msgs[hidden]{display:none}
+.msgs-t{font-weight:600;color:var(--t1);font-size:calc(var(--fs) + 1px)}
+.msg,.ans-card{padding:10px 12px;border-radius:calc(var(--r)*.75);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+.keys{padding:6px 20px}
+.krow{display:flex;align-items:center;justify-content:space-between;min-height:46px;color:var(--t2);font-size:calc(var(--fs) + 1px)}
+.krow+.krow{border-top:1px solid var(--line)}
+.about{display:flex;align-items:center;gap:14px;margin-top:24px;color:var(--t3)}
+.about svg{border-radius:12px}
+.about span{display:flex;flex-direction:column}
+.about b{color:var(--t1);font-size:15px}
+.about .about-logo{display:flex}
+.about .donate{margin-left:auto}
+.donate .i,.upn-don .i{color:#ff4d6a}
+.donate .i path,.upn-don .i path{fill:currentColor}
+.donate:hover .i{animation:beat calc(900ms*var(--k)) var(--e)}
+@keyframes beat{0%,100%{transform:scale(1)}30%{transform:scale(1.22)}55%{transform:scale(.94)}}
+
+/* ---------- первый запуск ---------- */
+.onb{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:var(--bg);overflow:hidden}
+.onb.on{display:grid;animation:fade var(--d3) both}
+.onb.leaving{animation:onbOut calc(450ms*var(--k)) var(--e) both}
+@keyframes onbOut{to{opacity:0;transform:scale(1.03)}}
+.onb-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:2px;height:42px;padding:0 6px 0 12px;z-index:2}
+.onb-glow{position:absolute;width:900px;height:900px;left:50%;top:38%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,color-mix(in oklab,var(--acc) 16%,transparent),transparent);pointer-events:none}
+.onb-card{position:relative;width:min(760px,92vw);max-height:calc(100vh - 140px);overflow:auto;text-align:center;padding:0 4px}
+.onb h1{margin:22px 0 6px;font-size:40px;font-weight:600;letter-spacing:-.03em}
+.onb h2{margin:10px 0 6px;font-size:28px;font-weight:600;letter-spacing:-.02em}
+.onb .lead{margin:0 auto 26px;max-width:520px;color:var(--t2);font-size:14.5px;line-height:1.55}
+.step{display:none}
+.step.on{display:block;animation:stepIn var(--d3) var(--e) both}
+@keyframes stepIn{from{opacity:0;transform:translateY(14px)}}
+.step-ic{display:inline-grid;place-items:center;width:58px;height:58px;border-radius:16px;background:color-mix(in oklab,var(--acc) 16%,transparent);color:var(--acc)}
+.step-ic .i{width:26px;height:26px}
+.onb-actions{display:flex;justify-content:center;gap:10px;margin-top:8px}
+.onb-presets{margin-bottom:12px;text-align:left}
+.onb .lcards{text-align:left}
+.onb-list{display:inline-flex;flex-direction:column;gap:10px;text-align:left;margin:0 0 22px;color:var(--t1)}
+.onb-list span{display:flex;align-items:center;gap:10px}
+.onb-list .i{color:var(--acc)}
+.onb-list .muted{color:var(--t3)}
+.onb-list .muted .i{color:var(--t3)}
+.onb-result{min-height:22px;margin-bottom:14px;color:var(--acc);opacity:0;transition:opacity var(--d2)}
+.onb-result.on{opacity:1}
+.onb-cardw{text-align:left;max-width:560px;margin:0 auto}
+.onb-small{margin:14px 0 0;font-size:12px;color:var(--t3)}
+.onb-nav{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:18px;transition:opacity var(--d2)}
+.onb-nav.hide{opacity:0;pointer-events:none}
+.dots{display:flex;gap:7px}
+.dots i{width:7px;height:7px;border-radius:4px;background:var(--s3);transition:width var(--d3) var(--e),background-color var(--d2)}
+.dots i.on{width:22px;background:var(--acc)}
+.done-mark{display:inline-grid;place-items:center;width:72px;height:72px;border-radius:50%;background:var(--acc);color:var(--acc-fg);animation:pop calc(600ms*var(--k)) var(--sp) both}
+.done-mark .i{width:34px;height:34px;stroke-width:3px}
+.onb-logo{display:inline-block;filter:drop-shadow(0 24px 40px color-mix(in oklab,var(--acc) 30%,transparent))}
+.logo-anim .lg-bg{transform-origin:center;animation:pop calc(700ms*var(--k)) var(--sp) both}
+.logo-anim .lg-mk{stroke-dasharray:1;stroke-dashoffset:1;animation:draw calc(900ms*var(--k)) calc(250ms*var(--k)) cubic-bezier(.65,0,.35,1) forwards}
+.logo-anim .lg-dot{transform-box:fill-box;transform-origin:center;animation:pop calc(500ms*var(--k)) calc(1000ms*var(--k)) var(--sp) both}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+/* ---------- звёздочка закладки ---------- */
+/* В закладках — звезда закрашена акцентом. */
+.star.on .i{fill:currentColor}
+.omni.focus .star,.omni.find .star{display:none}
+
+/* ---------- «не усыплять» ---------- */
+/* Включено — кружка закрашена акцентом. */
+.awake.on .i .f{fill:currentColor}
+.omni.focus .awake,.omni.find .awake{display:none}
+
+/* ---------- прокси (кнопка на панели) ---------- */
+/* Включён — акцентная подложка, щит закрашен и зелёная точка; ждёт ответа прокси или
+   перезапуска — серая точка; не отвечает — всё красное, точка мигает. */
+.net{position:relative}
+.net .i .f{transition:fill var(--d2)}
+.acts .net.on .i .f{fill:color-mix(in oklab,currentColor 24%,transparent)}
+.net::after{content:'';position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:var(--t3);box-shadow:0 0 0 1.5px var(--bg);opacity:0;transform:scale(.4);transition:opacity var(--d2),transform var(--d2) var(--sp),background-color var(--d2);pointer-events:none}
+.net.on::after{background:#2fb67c;opacity:1;transform:none}
+.net.wait::after{background:var(--t3);opacity:1;transform:none;animation:pulse calc(1.2s*max(var(--k),.5)) ease-in-out infinite}
+.acts .net.on.down,.acts .net.on.down:hover{color:#e5484d;background:color-mix(in oklab,#e5484d 16%,transparent)}
+.net.down::after{background:#e5484d;animation:pulse calc(1.2s*max(var(--k),.5)) ease-in-out infinite}
+.net.flip>.i{animation:pop var(--d2) var(--sp)}
+.app.no-net-btn #netBtn{display:none}
+
+/* ---------- окошко прокси (WARP) ---------- */
+/* Как у окошка блокировки: под ним в странице прорезана дыра ровно по нему, поэтому
+   окошко появляется без сдвига и масштаба (иначе дыра и окошко не совпали бы). */
+/* .dlp ограничивает высоту, но не прокручивает: без overflow вылезший текст
+   уходит под webview страницы, и вырез zoom_bubble его не закрывает. */
+.dlp.netc{overflow-y:auto}
+.dlp.netc,.dlp.netc.on{padding:12px 6px 8px;transform:none;transition:none}
+.netc.on>*{animation:rise var(--d2) var(--e) both}
+.netc.on>:nth-child(n+2){animation-delay:calc(30ms*var(--k))}
+.netc-list{display:flex;flex-direction:column;gap:7px;margin:12px 8px 0;color:var(--t2)}
+.netc-list span{display:flex;align-items:flex-start;gap:9px;line-height:1.35}
+.netc-list .i{width:15px;height:15px;flex:none;margin-top:1px;color:var(--t3)}
+.netc.bad .trp-ic{background:color-mix(in oklab,#e5484d 16%,transparent);color:#e5484d}
+.netc-text{margin:10px 8px 0;color:var(--t2);line-height:1.45}
+.netc-go{display:flex;justify-content:center;width:calc(100% - 16px);margin:12px 8px 0}
+.netc-fine{margin:8px 8px 2px;color:var(--t3);font-size:calc(var(--fs) - 1.5px);line-height:1.4}
+.netc-a{display:inline;padding:0;color:var(--acc);font:inherit;text-decoration:underline;text-underline-offset:2px}
+.netc-row{margin-top:10px;cursor:pointer}
+.netc .pm-foot{align-items:center}
+.netc-note{padding-left:8px;color:var(--t3);font-size:calc(var(--fs) - 1.5px)}
+/* Заголовок с длинным подзаголовком (шаг установки, ошибка) — значок сверху, а не по центру. */
+.netc .trp-head{align-items:flex-start}
+.netc .trp-t small{line-height:1.38;margin-top:1px}
+.netc-logs{display:flex;justify-content:space-between;gap:4px;margin:8px 2px 0}
+.netc .pm-foot+.netc-logs{margin-top:2px}
+.netc .lnk{white-space:nowrap}
+.netc .lnk:disabled{opacity:.5;pointer-events:none}
+/* Установка — список шагов: сделанный — галочка, текущий — кольцо и таймер, впереди — точка. */
+.netc-steps{display:flex;flex-direction:column;gap:1px;margin:12px 0 0;padding:0;list-style:none}
+.netc-steps li{display:flex;align-items:center;gap:10px;min-height:30px;padding:0 8px;border-radius:calc(var(--r)*.7);color:var(--t3);transition:background-color var(--d2),color var(--d2)}
+.netc-steps li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.netc-steps em{flex:none;font-style:normal;font-variant-numeric:tabular-nums;font-size:calc(var(--fs) - 1.5px);color:var(--t3)}
+.netc-steps li.done{color:var(--t2)}
+.netc-steps li.now{background:var(--s2);color:var(--t1)}
+.netc-steps li.now em{color:var(--t2)}
+.netc-steps i{flex:none;display:grid;place-items:center;width:16px;height:16px}
+.netc-steps i .i{width:14px;height:14px;color:var(--acc)}
+.netc-steps li:not(.done):not(.now) i::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--s3)}
+.netc-steps li.now i::before{content:'';box-sizing:border-box;width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in oklab,var(--acc) 22%,transparent);border-top-color:var(--acc);animation:spin calc(.8s*max(var(--k),.5)) linear infinite}
+.netc-steps.stop li.now i::before{animation-play-state:paused;opacity:.5}
+.netc-err{margin:10px 8px 0;padding:8px 10px;border-radius:calc(var(--r)*.7);background:color-mix(in oklab,#e5484d 11%,transparent);color:var(--t1);line-height:1.45}
+
+/* ---------- двойной поиск ---------- */
+/* Включён — акцентная подложка (как у переведённой страницы). */
+.omni .ds.on,.omni .tr.on{background:color-mix(in oklab,var(--acc) 16%,transparent)}
+.omni .ds.on:hover,.omni .tr.on:hover{background:color-mix(in oklab,var(--acc) 24%,transparent);color:var(--acc)}
+.ds.on .i{fill:currentColor}
+/* Метка на вкладке — точка в углу значка. Обводка цвета фона вкладки отделяет её от значка. */
+.tab.nosleep::after{content:'';position:absolute;left:20px;top:calc(50% + 3px);width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 1.5px var(--bg);pointer-events:none;animation:pop var(--d2) var(--sp) both;transition:box-shadow var(--d2)}
+.tab.nosleep:hover::after{box-shadow:0 0 0 1.5px color-mix(in oklab,var(--s1) 55%,var(--bg))}
+.tab.nosleep.on::after{box-shadow:0 0 0 1.5px var(--s1)}
+.tab.nosleep.drag::after{box-shadow:0 0 0 1.5px var(--s2)}
+
+/* ---------- звук на вкладке ---------- */
+.ta{width:18px;height:18px;margin-right:-3px;border-radius:5px;display:grid;place-items:center;color:var(--t2);flex:none;transition:background-color var(--d1),color var(--d1)}
+.ta:not([hidden]){animation:pop var(--d2) var(--sp) both}
+.ta .i{width:14px;height:14px}
+.ta:hover{background:var(--s3);color:var(--t1)}
+.tab.muted .ta{color:var(--t3)}
+.tab.muted .ta:hover{color:var(--t1)}
+/* Узкая неактивная вкладка (одна строка): значок звука вместо фавиконки — по нему и выключают звук. */
+[data-layout=one] .tab.snd:not(.on) .fav{display:none}
+[data-layout=one] .tab.snd:not(.on) .ta{order:-1;width:16px;height:16px;margin:0}
+.tab.pin.snd .fav{display:none}
+.tab.pin.snd .ta{width:16px;height:16px;margin:0}
+/* Вкладка, чьё меню открыто (ui/tabmenu.js). */
+.tab.ctx:not(.on){background:color-mix(in oklab,var(--s1) 55%,transparent);color:var(--t1)}
+
+/* ---------- меню вкладки ---------- */
+.dlp.tabm{min-width:236px;max-height:calc(100vh - 16px);overflow-y:auto;transform-origin:top left}
+.dlp.tabm.up{transform-origin:bottom left}
+.tm-i{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px 0 9px;border-radius:calc(var(--r)*.7);color:var(--t1);text-align:left;white-space:nowrap;flex:none;transition:background-color var(--d1)}
+.tm-i.on{background:var(--s2)}
+.tm-i:disabled{color:var(--t3)}
+.tm-ic{display:grid;place-items:center;width:16px;flex:none;color:var(--t2)}
+.tm-ic .i{width:15px;height:15px}
+.tm-i:disabled .tm-ic{color:var(--t3)}
+.tm-t{flex:1}
+.tm-k{margin-left:20px;color:var(--t3);font-size:calc(var(--fs) - 1.5px)}
+.tm-ok{display:grid;color:var(--acc)}
+.tm-ok .i{width:14px;height:14px;stroke-width:2.2}
+.tm-sep{display:block;flex:none;height:1px;margin:4px 9px;background:var(--line)}
+.tabm.anim .tm-i{animation:rise var(--d2) var(--e) both}
+/* Пункт со своей страницей («Добавить в группу ›») и группы на ней — кружком цвета. */
+.tm-sub{display:grid;margin-left:14px;color:var(--t3)}
+.tm-sub .i{width:14px;height:14px}
+.tm-dot{width:10px;height:10px;border-radius:50%;background:var(--g)}
+.tm-anon{color:var(--t3)}
+/* Меню группы: поле названия и цвета. */
+.tm-gh{display:flex;padding:4px 4px 2px;flex:none}
+.tm-gn{flex:1;min-width:0;height:32px;background:var(--bg);color:var(--t1);border:0;border-radius:calc(var(--r)*.7);padding:0 10px;outline:0;box-shadow:inset 0 0 0 1px var(--line);font:inherit;transition:box-shadow var(--d1);user-select:text}
+.tm-gn:hover{box-shadow:inset 0 0 0 1px var(--s3)}
+.tm-gn:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.tm-gcs{display:flex;gap:5px;padding:8px 8px 6px;flex:none}
+.tm-gc{width:18px;height:18px;border-radius:50%;background:var(--g);flex:none;transition:box-shadow var(--d1),transform var(--d1) var(--e)}
+.tm-gc:hover{transform:scale(1.12)}
+.tm-gc.on{box-shadow:0 0 0 2px var(--s1),0 0 0 3.5px var(--g)}
+.tabm.anim .tm-gh,.tabm.anim .tm-gcs{animation:rise var(--d2) var(--e) both}
+/* Громкость: подпись и проценты, под ними ползунок в стиле настроек (пузырёк над бегунком). */
+.tm-vol{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:6px 10px 1px 9px;color:var(--t1);flex:none}
+.tm-vol .tm-k{margin-left:0;font-variant-numeric:tabular-nums}
+.tm-rng{grid-column:2/4;display:flex;min-width:0}
+.tm-rng input[type=range]{width:100%;min-width:0}
+.tm-vol.off,.tm-vol.off .tm-ic{color:var(--t3)}
+.tm-vol.off .rng{opacity:.45}
+.tabm.anim .tm-vol{animation:rise var(--d2) var(--e) both}
+/* Колесо над значком динамика: громкость в процентах рядом со значком. */
+.voltip{position:fixed;z-index:30;display:flex;align-items:center;gap:7px;height:24px;padding:0 9px;border-radius:8px;background:var(--acc);color:var(--acc-fg);font:600 12px/1 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 6px 16px -6px rgb(0 0 0/.5);pointer-events:none;opacity:0;transform:scale(.85);transition:opacity var(--d1),transform var(--d2) var(--sp)}
+.voltip.on{opacity:1;transform:none}
+.voltip .i{width:14px;height:14px}
+.vt-bar{width:36px;height:4px;border-radius:2px;background:color-mix(in oklab,var(--acc-fg) 28%,transparent);overflow:hidden}
+.vt-bar i{display:block;height:100%;width:var(--v,100%);border-radius:inherit;background:var(--acc-fg);transition:width var(--d1)}
+.voltip b{min-width:30px;text-align:right;font-weight:600}
+
+/* ---------- перевод страницы ---------- */
+.tr{position:relative}
+.tr .i{transition:transform var(--d2) var(--e)}
+.tr.on,.tr.busy{color:var(--acc)}
+.tr.busy .i{transform:scale(.7)}
+.tr.busy::after{content:'';position:absolute;inset:2px;border-radius:50%;border:1.5px solid transparent;border-top-color:var(--acc);border-right-color:var(--acc);animation:spin calc(800ms*max(var(--k),.3)) linear infinite;pointer-events:none}
+.tr.in{animation:pop var(--d3) var(--sp) both}
+.omni.focus .tr,.omni.find .tr{display:none}
+.trp{padding:12px 6px 8px;transform-origin:top center}
+.dlp.trp.up{transform-origin:bottom center}
+.trp-head{display:flex;align-items:center;gap:10px;padding:0 8px}
+.trp-ic{width:32px;height:32px;display:grid;place-items:center;flex:none;border-radius:calc(var(--r)*.75);background:color-mix(in oklab,var(--acc) 16%,transparent);color:var(--acc)}
+.trp-ic .i{width:18px;height:18px}
+.trp-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.trp-t b{font-weight:650;color:var(--t1);font-size:calc(var(--fs) + 1px)}
+.trp-t small{color:var(--t3)}
+.trp-bar{display:block;margin:10px 8px 0}
+.trp-list{display:flex;flex-direction:column;gap:1px;margin-top:10px}
+.trp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:4px 8px;border-radius:calc(var(--r)*.7);color:var(--t1);text-align:left;transition:background-color var(--d1)}
+.trp-row:hover{background:var(--s2)}
+button.trp-row{justify-content:flex-start}
+button.trp-row .i{width:15px;height:15px;color:var(--t2)}
+.trp-row select{background:var(--bg);border:0;border-radius:calc(var(--r)*.6);padding:5px 8px;outline:0;box-shadow:inset 0 0 0 1px var(--line);max-width:150px}
+.trp-row select:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.trp-foot{margin:6px 8px 0;color:var(--t3);font-size:calc(var(--fs) - 1.5px)}
+.trp.on>*{animation:rise var(--d2) var(--e) both}
+.trp.on>:nth-child(n+2){animation-delay:calc(30ms*var(--k))}
+
+/* ---------- масштаб страницы (ui/zoom.js) ---------- */
+.zm.in{animation:pop var(--d3) var(--sp) both}
+.omni.focus .zm,.omni.find .zm{display:none}
+/* Окошко лежит в вырезе страницы (см. zoom.js): само не сдвигается и не просвечивает —
+   под ним в вырезе фон интерфейса, а не страница. Появляется только содержимое. */
+.dlp.zmp,.dlp.zmp.on{flex-direction:row;align-items:center;gap:6px;padding:5px 5px 5px 13px;transform:none;transition:none;box-shadow:var(--shadow),inset 0 0 0 1px var(--line)}
+.zmp-v{min-width:46px;font-weight:650;color:var(--t1);font-size:calc(var(--fs) + 1px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.zmp-pm{display:flex;gap:2px}
+.zmp .ib{width:28px;height:28px}
+.zmp .ib:hover{background:var(--s2)}
+.zmp .ib:disabled{color:var(--t3);background:none;opacity:.5;transform:none}
+.zmp .btn{height:28px;padding:0 11px}
+.zmp.anim>*{animation:rise var(--d2) var(--e) both}
+.zmp.anim>:nth-child(2){animation-delay:calc(25ms*var(--k))}
+.zmp.anim>:nth-child(3){animation-delay:calc(50ms*var(--k))}
+
+/* ---------- ссылки на приложения (ui/applink.js) ---------- */
+.xap{padding:12px 6px 10px;transform-origin:top left}
+.dlp.xap.up{transform-origin:bottom left}
+.xap .trp-head{align-items:flex-start}
+.xap .trp-t{flex:1}
+.xap .trp-t b{line-height:1.35;overflow-wrap:anywhere}
+.xap-link{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:calc(var(--fs) - 1.5px)/1.5 ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace}
+.xap .trp-list{margin-top:8px}
+.xap-acts{display:flex;justify-content:flex-end;gap:6px;margin:12px 8px 0}
+.xap-acts .btn{height:30px;padding:0 14px}
+.xap.on>*{animation:rise var(--d2) var(--e) both}
+.xap.on>:nth-child(n+2){animation-delay:calc(30ms*var(--k))}
+/* Разрешения сайтов: окошко «Сайт хочет…» (.pmp) и карточка сайта по клику на замок (.pmc). */
+.pmp .trp-head{align-items:center}
+.pm-x{margin-left:auto;align-self:flex-start;color:var(--t3)}
+.pm-list{display:flex;flex-direction:column;gap:3px;margin:12px 8px 0}
+.pm-row{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 11px;border-radius:calc(var(--r)*.7);background:var(--s2);color:var(--t1)}
+.pm-row .i{width:16px;height:16px;color:var(--acc);flex:none}
+.pm-acts{align-items:center}
+.pm-acts .grow{align-self:auto}
+.pmp.arm .pm-acts .btn{opacity:.5}
+.pmp .pm-acts .btn{transition:opacity var(--d2),background-color var(--d1)}
+.pmc{padding:12px 6px 8px;transform-origin:top left}
+.dlp.pmc.up{transform-origin:bottom left}
+.pmc .trp-ic.warn{background:color-mix(in oklab,#e5a03a 18%,transparent);color:#e5a03a}
+.pm-h{margin:14px 8px 2px;color:var(--t3);font-size:calc(var(--fs) - 1.5px);font-weight:600}
+.pm-clist{margin-top:2px}
+.pm-name{display:flex;align-items:center;gap:9px;min-width:0}
+.pm-name .i{width:16px;height:16px;color:var(--t2);flex:none}
+.pm-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-none{padding:6px 8px 2px;color:var(--t3)}
+.pm-sel.allow{color:var(--acc)}
+.pm-sel.block{color:#e5484d}
+.pm-reload{display:flex;align-items:center;gap:10px;margin:10px 8px 0;padding:8px 8px 8px 11px;border-radius:calc(var(--r)*.7);background:color-mix(in oklab,var(--acc) 11%,transparent);color:var(--t1);font-size:calc(var(--fs) - 1px);line-height:1.35}
+.pm-reload .btn{height:28px;padding:0 12px;flex:none}
+.pm-foot{display:flex;justify-content:space-between;gap:6px;margin:10px 2px 0;padding:6px 0 0;border-top:1px solid var(--line)}
+.pmc.on>*{animation:rise var(--d2) var(--e) both}
+.pmc.on>:nth-child(n+2){animation-delay:calc(30ms*var(--k))}
+/* Замок слева от адреса — кнопка карточки сайта (размер поля не меняется). */
+.omni-ic.pm-click{cursor:pointer;padding:3px;margin:-3px;border-radius:calc(var(--r)*.6);transition:background-color var(--d1),color var(--d1)}
+.omni-ic.pm-click:hover{background:var(--s2);color:var(--t1)}
+/* Что сайту запрещено — перечёркнутый значок справа в строке. */
+.omni .ib.pm{position:relative;color:#e5484d}
+.omni .ib.pm:hover{color:#e5484d}
+.omni .ib.pm::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:1.7px;margin-top:-.85px;border-radius:1px;background:currentColor;transform:rotate(-45deg);box-shadow:0 0 0 1.3px var(--s1)}
+.omni .ib.pm:hover::after{box-shadow:0 0 0 1.3px var(--s2)}
+/* Блокировка рекламы: щит со счётчиком заблокированного на странице; выключена
+   для сайта — щит перечёркнут. Окошко по клику (.abc) — как карточка сайта. */
+.omni .ib.ab{position:relative;color:var(--acc)}
+.omni .ib.ab.off{color:var(--t3)}
+.omni .ib.ab.off::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:1.7px;margin-top:-.85px;border-radius:1px;background:currentColor;transform:rotate(-45deg);box-shadow:0 0 0 1.3px var(--s1)}
+.omni .ib.ab.off:hover::after{box-shadow:0 0 0 1.3px var(--s2)}
+.ab-n{position:absolute;right:-1px;bottom:0;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:var(--acc);color:var(--bg);font:700 9px/14px system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 0 0 1.5px var(--s1)}
+/* Под окошком в странице прорезана дыра ровно по нему: окошко появляется сразу,
+   без сдвига и масштаба (иначе дыра и окошко на миг не совпали бы). */
+.dlp.abc,.dlp.abc.on{padding:12px 6px 8px;transform:none;transition:none}
+.abc .trp-ic.off{background:var(--s2);color:var(--t3)}
+.ab-row{margin-top:10px;cursor:pointer}
+.abc .pm-foot{justify-content:flex-start}
+.abc.on>*{animation:rise var(--d2) var(--e) both}
+.abc.on>:nth-child(n+2){animation-delay:calc(30ms*var(--k))}
+
+/* ---------- загрузки ---------- */
+.dl{position:relative}
+.dl[hidden]{display:none}
+.dl.in{animation:pop var(--d3) var(--sp) both}
+.dl-ic{position:relative;display:grid}
+.dl-ic .i{transition:transform var(--d2) var(--e),color var(--d1)}
+/* Кольцо крутится, пока что-то качается; на паузе (а не снятой анимацией) оно
+   замирает там, где было, и спокойно гаснет, без рывка к началу. */
+.dl-rg{position:absolute;inset:0;opacity:0;transform:scale(.6);pointer-events:none;transition:opacity var(--d2),transform var(--d3) var(--sp)}
+.dl .ring{position:absolute;inset:1px;width:26px;height:26px;transform:rotate(-90deg);animation:dlTurn calc(3200ms*var(--k)) linear infinite paused}
+.dl .ring circle{fill:none;stroke-width:2;stroke-linecap:round}
+.dl .ring .rt{stroke:var(--s2)}
+.dl .ring .rp{stroke:var(--acc);stroke-dasharray:var(--p,0) 100;transition:stroke-dasharray var(--d3) linear,opacity var(--d2)}
+/* Размер неизвестен — вместо дуги прогресса бежит «комета» с тающим хвостом. */
+.dl-comet{position:absolute;inset:2px;border-radius:50%;background:conic-gradient(transparent 38%,var(--acc));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.3px),#000 calc(100% - 1.6px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.3px),#000 calc(100% - 1.6px));opacity:0;animation:spin calc(950ms*var(--k)) linear infinite paused;transition:opacity var(--d2)}
+.dl-comet::after{content:'';position:absolute;left:50%;top:0;width:1.9px;height:1.9px;margin-left:-.95px;border-radius:50%;background:var(--acc)}
+.dl.busy{color:var(--acc)}
+.dl.busy .dl-rg,.dl.fin .dl-rg{opacity:1;transform:none}
+.dl.busy .ring,.dl.fin .ring,.dl.busy .dl-comet,.dl.fin .dl-comet{animation-play-state:running}
+.dl.busy .dl-ic .i{transform:scale(.78)}
+.dl.spin .ring .rp{opacity:0}
+.dl.busy.spin .dl-comet{opacity:1}
+@keyframes dlTurn{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
+/* Значок долетел: кнопка «ловит» его — стрелка приседает, вокруг мягкая вспышка. */
+.dl::before{content:'';position:absolute;inset:0;border-radius:50%;background:color-mix(in oklab,var(--acc) 30%,transparent);opacity:0;pointer-events:none}
+.dl.catch::before{animation:dlGlow calc(560ms*var(--k)) var(--e)}
+.dl.catch .dl-ic{animation:dlCatch calc(480ms*var(--k)) var(--e)}
+@keyframes dlGlow{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.3)}}
+@keyframes dlCatch{30%{transform:translateY(2px) scale(.8)}65%{transform:translateY(-1px) scale(1.07)}}
+/* Всё скачалось: кольцо дорисовывается до конца и расходится, на месте стрелки — галочка. */
+.dl-ok{position:absolute;inset:6px;display:grid;place-items:center;border-radius:50%;background:var(--acc);color:var(--acc-fg);opacity:0;pointer-events:none}
+.dl-ok .i{width:12px;height:12px;stroke-width:1.75px}
+.dl.fin .ring .rp{stroke-dasharray:100 100;opacity:1;transition:stroke-dasharray calc(320ms*var(--k)) var(--e),opacity var(--d1)}
+.dl.fin .dl-rg{animation:dlRgOut calc(460ms*var(--k)) calc(360ms*var(--k)) var(--e) both}
+.dl.fin .dl-ic .i{animation:dlIcFin calc(1300ms*var(--k)) var(--e) both}
+.dl.fin .dl-ok{animation:dlOk calc(1300ms*var(--k)) var(--e) both}
+@keyframes dlRgOut{to{opacity:0;transform:scale(1.22)}}
+@keyframes dlIcFin{14%,80%{opacity:0;transform:scale(.5)}}
+@keyframes dlOk{0%,16%{opacity:0;transform:scale(.4)}32%{opacity:1;transform:scale(1.08)}42%,80%{opacity:1;transform:none}100%{opacity:0;transform:scale(.6)}}
+/* «Вжух»: значок файла с хвостом летит по дуге к кнопке (ui/downloads.js). */
+.dl-fly{position:fixed;left:0;top:0;z-index:45;pointer-events:none}
+.dl-fly b{position:absolute;left:-12px;top:-12px;width:24px;height:24px;display:grid;place-items:center;border-radius:calc(var(--r)*.6);background:var(--f);color:#fff;font-size:9px;font-weight:700;letter-spacing:.02em;line-height:1;box-shadow:0 6px 14px -5px color-mix(in oklab,var(--f) 75%,transparent);opacity:0;will-change:transform,opacity}
+.dl-fly b.l4{font-size:7.5px;letter-spacing:0}
+.dl-fly b .i{width:14px;height:14px;stroke-width:1.75px}
+.dl-fly i{position:absolute;left:-56px;top:-5px;width:56px;height:10px;transform-origin:100% 50%;background:linear-gradient(90deg,transparent,var(--f));clip-path:polygon(0 50%,100% 0,100% 100%);opacity:0;will-change:transform,opacity}
+.dl.done::after{content:'';position:absolute;inset:2px;border-radius:50%;box-shadow:0 0 0 2px var(--acc);pointer-events:none;animation:dlDone calc(700ms*var(--k)) var(--e) both}
+@keyframes dlDone{from{opacity:1;transform:scale(.55)}to{opacity:0;transform:scale(1.2)}}
+
+.dlp{position:fixed;z-index:20;display:flex;flex-direction:column;max-height:min(480px,calc(100vh - 70px));padding:5px;background:var(--s1);border-radius:calc(var(--r) + 2px);box-shadow:var(--shadow);opacity:0;transform:translateY(-4px) scale(.985);transform-origin:top right;pointer-events:none;visibility:hidden;transition:opacity var(--d2) var(--e),transform var(--d2) var(--e),visibility 0s var(--d2)}
+.dlp.up{transform:translateY(4px) scale(.985);transform-origin:bottom left}
+.dlp.on{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity var(--d2) var(--e),transform var(--d2) var(--e)}
+.dlp-head{display:flex;align-items:center;gap:2px;height:32px;padding:0 2px 0 10px;flex:none}
+.dlp-head b{flex:1;font-weight:600;color:var(--t1)}
+.lnk{display:flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:calc(var(--r)*.6);color:var(--t2);transition:background-color var(--d1),color var(--d1)}
+.lnk:hover{background:var(--s2);color:var(--t1)}
+.lnk .i{width:14px;height:14px}
+.lnk[hidden]{display:none}
+.dlp-list{display:flex;flex-direction:column;gap:1px;min-height:0;overflow:auto}
+/* flex:none — строка не сжимается, когда список длиннее панели: иначе высокие строки
+   (файл ждёт решения — подпись и кнопки под именем) ужимались до min-height, кнопки
+   вылезали на имя следующего файла, а прокрутки не было. Так список прокручивается. */
+.dli{display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 4px 6px 8px;border-radius:calc(var(--r)*.75);flex:none;transition:background-color var(--d1)}
+.dli:hover{background:var(--s2)}
+/* Скачанный файл можно утащить на сайт или в папку (ui/downloads.js, dragSource). */
+.dli[data-drag-file]{cursor:grab}
+.dli[data-drag-file] .dl-acts{cursor:default}
+.dl-ext{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:calc(var(--r)*.6);background:color-mix(in oklab,var(--f) 20%,transparent);color:var(--f);font-size:9.5px;font-weight:700;letter-spacing:.03em}
+.dl-ext .i{width:16px;height:16px}
+.dl-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dl-name{color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dli.st-cancelled .dl-name,.dli.gone .dl-name{color:var(--t3);text-decoration:line-through}
+.dl-sub{color:var(--t3);font-size:calc(var(--fs) - 1.5px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.dli.st-failed .dl-sub{color:#e5484d}
+.dl-bar{height:3px;margin-top:3px;border-radius:2px;background:var(--s3);overflow:hidden}
+.dl-bar i{display:block;height:100%;width:calc(var(--p,0)*1%);border-radius:inherit;background:var(--acc);transition:width var(--d3) linear}
+.dl-bar.ind i{width:30%;animation:dlInd calc(1300ms*var(--k)) var(--e) infinite}
+@keyframes dlInd{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+.dl-acts{display:flex;gap:1px;flex:none;opacity:0;transition:opacity var(--d1)}
+.dli:hover .dl-acts,.dli.st-active .dl-acts{opacity:1}
+.dlp-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 10px 30px;color:var(--t3)}
+.dlp-empty .i{width:26px;height:26px;stroke-width:1.25px}
+.dlp.anim .dli{animation:rise var(--d2) var(--e) both}
+.dlp.anim .dli:nth-child(2){animation-delay:calc(25ms*var(--k))}
+.dlp.anim .dli:nth-child(3){animation-delay:calc(50ms*var(--k))}
+.dlp.anim .dli:nth-child(n+4){animation-delay:calc(75ms*var(--k))}
+/* Файл опасного типа ждёт решения: кольцо стоит, на кнопке янтарная точка, в строке — выбор. */
+.dl,.dlp{--dl-warn:oklch(.8 .14 75)}
+[data-mode=light] .dl,[data-mode=light] .dlp{--dl-warn:oklch(.6 .15 62)}
+.dl.ask{color:var(--dl-warn)}
+.dl-ic::after{content:'';position:absolute;right:-2px;top:-2px;width:7px;height:7px;border-radius:50%;background:var(--dl-warn);box-shadow:0 0 0 2px var(--bg);opacity:0;transform:scale(0);transition:opacity var(--d1),transform var(--d3) var(--sp)}
+.dl.ask .dl-ic::after{opacity:1;transform:none}
+.dli.ask .dl-sub{color:var(--dl-warn);white-space:normal}
+.dl-ask{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.dl-ask .btn{height:26px;padding:0 11px}
+
+/* ---------- обновление ---------- */
+.upd{position:relative;display:flex;align-items:center;align-self:center;gap:5px;height:24px;margin:0 4px 0 2px;padding:0 10px 0 7px;border-radius:999px;background:color-mix(in oklab,var(--acc) 16%,transparent);color:var(--acc);font-weight:600;white-space:nowrap;flex:none;transition:background-color var(--d1),transform var(--d1) var(--e)}
+.upd[hidden]{display:none}
+.upd:hover,.upd.on{background:color-mix(in oklab,var(--acc) 26%,transparent)}
+.upd:active{transform:scale(.95)}
+.upd .i{width:14px;height:14px;stroke-width:1.75px}
+.upd.in{animation:pop var(--d3) var(--sp) both}
+.upd.in .i{animation:updNudge calc(700ms*var(--k)) var(--e) calc(300ms*var(--k)) 3}
+.upd.in::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:updRing calc(1100ms*var(--k)) var(--e) calc(200ms*var(--k)) 2 both}
+.upd.busy .i{animation:updNudge calc(900ms*var(--k)) var(--e) infinite}
+@keyframes updNudge{40%{transform:translateY(-3px)}}
+@keyframes updRing{from{box-shadow:0 0 0 0 color-mix(in oklab,var(--acc) 55%,transparent)}to{box-shadow:0 0 0 9px transparent}}
+
+.upp{padding:14px 14px 12px}
+.upp-head{display:flex;align-items:center;gap:11px}
+.upp-logo{flex:none;line-height:0}
+.upp-logo svg{border-radius:9px;box-shadow:0 8px 18px -8px color-mix(in oklab,var(--acc) 60%,transparent)}
+.upp-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.upp-t b{font-size:calc(var(--fs) + 2.5px);font-weight:650;color:var(--t1);letter-spacing:-.01em}
+.upp-t small{color:var(--t3);font-size:calc(var(--fs) - 1px)}
+.upp-head .lnk{align-self:flex-start;margin:-2px -4px 0 0}
+.upp-msg{margin:12px 2px 0;color:var(--t2);line-height:1.5;font-variant-numeric:tabular-nums}
+.upp-err{color:#e5484d}
+.upp-warn{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:8px 10px;border-radius:calc(var(--r)*.75);background:color-mix(in oklab,#f0b429 13%,transparent);color:var(--t1)}
+.upp-warn .i{width:15px;height:15px;color:#f0b429}
+.upp-bar{display:block;margin:12px 2px 4px}
+.upp-cmd{display:flex;align-items:center;gap:6px;margin:10px 0 0;padding:4px 4px 4px 11px;border-radius:calc(var(--r)*.75);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+.upp-cmd code{flex:1;min-width:0;font:12px/1.55 ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;color:var(--t1);user-select:all;cursor:text}
+.upp-cmd code span{white-space:nowrap}
+.upp-acts{display:flex;justify-content:flex-end;gap:6px;margin-top:14px}
+.upp-acts .btn{height:30px;padding:0 13px}
+.upp-acts .btn .i{width:14px;height:14px;stroke-width:1.75px}
+.upp.on>*{animation:rise var(--d2) var(--e) both}
+.upp.on>:nth-child(2){animation-delay:calc(30ms*var(--k))}
+/* «Что нового»: список изменений в том же окошке */
+/* Ответ разработчика (ui/answers.js): окошко под кнопкой «Вам ответили» и «Ваши сообщения» в настройках */
+.ans-list{display:flex;flex-direction:column;gap:8px;min-height:0;margin-top:12px;overflow:auto}
+.ans-quote small{display:block;color:var(--t3);font-size:calc(var(--fs) - 1px)}
+.ans-quote p{margin:3px 0 0;color:var(--t2);line-height:1.45;white-space:pre-line;word-break:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.ans-st{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin-top:10px}
+.ans-st small{color:var(--t3);font-size:calc(var(--fs) - 1px)}
+.ans-chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px 0 7px;border-radius:999px;background:color-mix(in oklab,var(--acc) 16%,transparent);color:var(--acc);font-weight:600;font-size:calc(var(--fs) - .5px)}
+.ans-chip.ok{background:color-mix(in oklab,#30a46c 18%,transparent);color:#3dd68c}
+[data-mode=light] .ans-chip.ok{color:#218358}
+.ans-chip .i{width:13px;height:13px;stroke-width:2px}
+.ans-text{margin:8px 0 0;color:var(--t1);line-height:1.5;white-space:pre-line;word-break:break-word}
+.dlp.upp.notes{max-height:min(560px,calc(100vh - 70px))}
+.upn{min-height:0;overflow:auto;margin:12px -8px 0;padding:0 8px 2px;overscroll-behavior:contain;scrollbar-width:thin}
+.upn-sec+.upn-sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.upn-sec h4{display:flex;align-items:baseline;gap:8px;margin:0 0 7px;font:inherit}
+.upn-sec h4 b{font-weight:650;color:var(--t1)}
+.upn-sec h4 small{color:var(--t3);font-size:calc(var(--fs) - 1px)}
+.upn p{margin:0 0 7px;color:var(--t2);line-height:1.5}
+.upn ul{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.upn li{position:relative;padding-left:15px;color:var(--t2);line-height:1.5;overflow-wrap:anywhere}
+.upn li::before{content:'';position:absolute;left:3px;top:.6em;width:5px;height:5px;border-radius:50%;background:var(--acc)}
+.upn li.sub{margin:-2px 0 0 15px}
+.upn li.sub::before{background:none;box-shadow:inset 0 0 0 1px var(--t3)}
+.upn b{font-weight:600;color:var(--t1)}
+.upn code{padding:0 3px;border-radius:4px;background:color-mix(in oklab,var(--t1) 7%,transparent);color:var(--t1);font:calc(var(--fs) - 1.5px)/1.5 ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace}
+.upn-wait{display:flex;flex-direction:column;gap:9px;margin:16px 2px 6px;color:var(--t3)}
+.upn-wait .upp-bar{margin:0}
+.upp-acts .upn-gh{height:30px;margin-right:auto}
+.upp-acts .upn-gh .i{width:13px;height:13px}
+.upn-don{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin-top:10px;color:var(--t3);font-size:12.5px}
+.upn-don .lnk{display:inline-flex;padding:0 6px;color:var(--t2)}
+.upn-don .lnk .i{width:13px;height:13px}
+.upp.on>:nth-child(n+3){animation-delay:calc(60ms*var(--k))}
+.srow.has small{color:var(--acc)}
+
+/* ---------- края окна для изменения размера ---------- */
+.edge{position:fixed;z-index:50}
+.edge.n{top:0;left:8px;right:8px;height:4px;cursor:n-resize}
+.edge.s{bottom:0;left:8px;right:8px;height:4px;cursor:s-resize}
+.edge.e{right:0;top:8px;bottom:8px;width:4px;cursor:e-resize}
+.edge.w{left:0;top:8px;bottom:8px;width:4px;cursor:w-resize}
+.edge.ne{top:0;right:0;width:8px;height:8px;cursor:ne-resize}
+.edge.nw{top:0;left:0;width:8px;height:8px;cursor:nw-resize}
+.edge.se{bottom:0;right:0;width:8px;height:8px;cursor:se-resize}
+.edge.sw{bottom:0;left:0;width:8px;height:8px;cursor:sw-resize}
+.app.max .edge{display:none}
+
+/* ---------- снимок страницы под окнами (ui/snapshot.js) ---------- */
+/* На месте спрятанного webview: выше контента, ниже окон (у них z-index от 15). */
+.snap{position:fixed;z-index:10;overflow:hidden;pointer-events:none}
+.snap img{position:absolute;left:0;top:0;max-width:none;user-select:none}
+
+/* ---------- полоска загрузки страницы ----------
+   Страница — нативный webview поверх #content, поэтому полоска — в панели у края
+   страницы (место считает app.js): линия у самого края, свечение головы — в сторону
+   панели. Бежит сама полоса <i> во всю ширину, сдвинутая влево: голова не сжимается. */
+.pgload{position:fixed;left:0;top:0;width:0;height:8px;z-index:11;pointer-events:none;overflow:hidden;opacity:0;visibility:hidden;transition:opacity calc(360ms*var(--k)) ease,visibility 0s linear calc(360ms*var(--k))}
+.pgload.on{opacity:1;visibility:visible;transition:none}
+.pgload i{position:absolute;inset:0;transform:translateX(-100%)}
+/* В светлой теме акцент чуть глубже: бледный акцент на светлой панели почти не виден. */
+.pgload{--pl:var(--acc)}
+[data-mode=light] .pgload{--pl:color-mix(in oklab,var(--acc) 85%,#000)}
+.pgload i::before{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:0 2px 2px 0;background:linear-gradient(90deg,transparent,color-mix(in oklab,var(--pl) 60%,transparent) 60%,var(--pl))}
+/* Без анимаций — ровная линия во всю ширину. */
+.pgload.still i::before{background:var(--pl)}
+.pgload i::after{content:'';position:absolute;right:0;bottom:0;width:56px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--pl) 70%);box-shadow:3px 0 8px 1.5px color-mix(in oklab,var(--pl) 65%,transparent)}
+/* Свечение пульсирует, только пока полоска видна: спрятанная бесконечная анимация
+   заставляла интерфейс перерисовываться каждый кадр и в простое. */
+.pgload.on i::after{animation:plGlow calc(1.1s*var(--k)) ease-in-out infinite alternate}
+/* Панель внизу окна: полоска под страницей, свечение — вниз. */
+.pgload.dn i::before{bottom:auto;top:0}
+.pgload.dn i::after{bottom:auto;top:0}
+/* Над страницей места нет (вкладки сбоку без промежутка): полоска — по низу вкладки. */
+.pgload.tb{position:absolute;left:8px;right:8px;top:auto;bottom:0;width:auto;height:2px}
+.pgload.tb i::after,.pgload.still i::after{display:none}
+@keyframes plGlow{from{opacity:.35}}
+
+/* ---------- островок (ui/island.js) ----------
+   Чёрная чёлка у верхнего края, как вырез на макбуке. В тишине её нет совсем: она
+   спрятана за краем окна, а промежутка в ряду вкладок нет. Выезжает вниз, когда звук
+   играет на другой вкладке или идёт загрузка. Цвета свои: чёлка чёрная в любой теме.
+   Над листом настроек (z-index 15) и выехавшей боковой панелью (16), под меню и списками
+   (от 20): раскрытая карточка загрузки на вкладке «Настройки» пряталась под листом (#121). */
+.isl{position:fixed;top:0;left:50%;z-index:17;width:var(--iw,240px);height:30px;color:#ededed;background:#000;border-radius:0 0 15px 15px;
+  transform:translate(-50%,-115%);opacity:0;pointer-events:none;
+  transition:transform calc(420ms*var(--k)) var(--sp),opacity calc(220ms*var(--k)),width calc(460ms*var(--k)) var(--sp),height calc(460ms*var(--k)) var(--sp),border-radius calc(300ms*var(--k)) var(--e),left calc(300ms*var(--k)) var(--e)}
+.isl.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.isl::before,.isl::after{content:"";position:absolute;top:0;width:10px;height:10px;pointer-events:none}
+.isl::before{left:-10px;background:radial-gradient(circle at 0 100%,transparent 9.5px,#000 10px)}
+.isl::after{right:-10px;background:radial-gradient(circle at 100% 100%,transparent 9.5px,#000 10px)}
+.isl.open{width:var(--ow);height:var(--oh);border-radius:0 0 22px 22px}
+/* Под чёлкой видео (остров ставит src/tabs/mini.rs): чёлка шириной с него,
+   его верх заходит под её скругление. Кнопки — прямо в чёлке. */
+.isl.vid{width:400px;border-radius:0 0 10px 10px}
+/* Чёлка раздаётся и сужается в такт острову с видео: те же длительность и кривая, что
+   у него (OPEN и CLOSE в src/tabs/mini.rs), и без пружинки — перелетев, чёлка стала бы
+   шире острова. Карточка в боковой панели (.isl.panel ниже) ширины не меняет. */
+.isl.vid,.isl.vid-out{transition:transform calc(420ms*var(--k)) var(--sp),opacity calc(220ms*var(--k)),width calc(var(--vd)*var(--k)) var(--ve),height calc(460ms*var(--k)) var(--sp),border-radius calc(var(--vd)*var(--k)) var(--ve),left calc(300ms*var(--k)) var(--e)}
+.isl.vid{--vd:460ms;--ve:cubic-bezier(.3,.3,0,1)}
+.isl.vid-out{--vd:300ms;--ve:cubic-bezier(.4,0,.2,1)}
+/* Кнопки видео появляются в чёлке, пока она раздаётся, а не разом (island.js: .swap). */
+.isl-r.swap>*{animation:islSwap calc(320ms*var(--k)) var(--e) both}
+.isl-r.swap>:nth-child(2){animation-delay:calc(30ms*var(--k))}
+.isl-r.swap>:nth-child(3){animation-delay:calc(60ms*var(--k))}
+.isl-r.swap>:nth-child(n+4){animation-delay:calc(90ms*var(--k))}
+@keyframes islSwap{from{opacity:0;transform:scale(.6)}}
+.isl.vid .isl-t{text-align:left}
+.isl.vid .isl-r{display:flex;align-items:center;gap:1px;width:auto;height:24px}
+/* Linux: чёлка раскрыта вширь — те же кнопки прямо в ней, но видео под ней нет:
+   скругление обычное, на страницу она не заходит. */
+.isl.wide{width:400px}
+.isl.wide .isl-t{text-align:left}
+/* Низ чёлки (8 px) закрыт островом с видео (sendDock в island.js: top = H - 8), видно
+   только 22 px — ряд стоит в них, иначе подсветка кнопок уходит под видео и обрезается. */
+.isl.vid:not(.panel) .isl-c{height:22px}
+.isl.vid:not(.panel) .isl-r{height:20px}
+.isl.vid:not(.panel) .isl-r .ib{height:20px}
+.isl-r .ib{width:24px;height:24px;color:#d0d0d0}
+.isl-r .ib .i{width:14px;height:14px}
+.isl-r .ib:hover{background:#262626;color:#fff}
+.isl-r .isl-ring{margin-right:6px}
+.isl-c{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;gap:9px;padding:0 12px 0 7px;transition:opacity calc(160ms*var(--k)),height calc(300ms*var(--k)) var(--e)}
+.isl.open .isl-c{opacity:0;pointer-events:none}
+.isl-l{display:grid;place-items:center;width:18px;height:18px;flex:none}
+.isl-l .fav{width:18px;height:18px}
+.isl-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#b8b8b8;font-size:12px;text-align:center}
+.isl-r{display:flex;align-items:center;gap:1px;height:24px;flex:none;color:#b8b8b8}
+.isl-r>.i{width:15px;height:15px}
+.isl-eq{display:flex;align-items:center;gap:2px;height:14px}
+/* Эквалайзер играет, пока звучит вкладка: только transform — его рисует композитор, без раскладки и перерисовки интерфейса в каждом кадре. */
+.isl-eq i{display:block;width:3px;height:100%;border-radius:2px;background:var(--acc);transform:scaleY(.4);animation:isl-eq calc(900ms*var(--k)) ease-in-out infinite}
+.isl-eq i:nth-child(2){animation-delay:calc(250ms*var(--k))}.isl-eq i:nth-child(3){animation-delay:calc(500ms*var(--k))}.isl-eq i:nth-child(4){animation-delay:calc(150ms*var(--k))}
+@keyframes isl-eq{0%,100%{transform:scaleY(.3)}50%{transform:none}}
+.isl-ring{width:18px;height:18px;transform:rotate(-90deg)}
+.isl-ring .rt{fill:none;stroke:#2c2c2c;stroke-width:2.4}
+.isl-ring .rp{fill:none;stroke:#7ee08a;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:100;transition:stroke-dashoffset calc(300ms*var(--k))}
+.isl-ring.ind{animation:spin calc(900ms*var(--k)) linear infinite}
+.isl-ok{display:grid;place-items:center;color:#7ee08a;animation:pop calc(300ms*var(--k)) var(--sp) both}
+.isl-ok .i{width:16px;height:16px}
+.isl-ext{display:grid;place-items:center;width:100%;height:100%;border-radius:5px;background:#262626;color:#d6d6d6;font:600 8px/1 var(--font);letter-spacing:.02em}
+.isl-ext .i{width:12px;height:12px}
+.isl-x{position:absolute;inset:0;padding:8px;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity calc(120ms*var(--k))}
+.isl.open .isl-x{opacity:1;pointer-events:auto;transition:opacity calc(220ms*var(--k)) calc(160ms*var(--k))}
+.isl-row{display:flex;align-items:center;gap:10px;height:50px;padding:0 6px 0 8px;border-radius:14px;flex:none;transition:background-color var(--d1)}
+.isl-row:hover{background:#151515}
+.isl-cv{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#1c1c1c;flex:none}
+.isl-cv .fav{width:20px;height:20px}
+.isl-cv .isl-ext{width:34px;height:34px;border-radius:10px;font-size:10px}
+.isl-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.isl-m b{font-weight:600;font-size:13px;color:#f2f2f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.isl-m span{font-size:11.5px;color:#9a9a9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.isl-a{display:flex;align-items:center;gap:2px;flex:none}
+.isl-a .isl-eq{margin-right:6px}
+.isl-a .isl-ring,.isl-a .isl-ok{margin-right:4px}
+.isl-a .ib{color:#b8b8b8}
+.isl-a .ib:hover{background:#262626;color:#fff}
+.isl-p{display:flex;align-items:center;gap:2px;margin-right:6px}
+.isl-p .ib{color:#ededed}
+.isl-p .ib.big{width:30px;height:30px;border-radius:50%}
+.isl-p .ib.big .i{width:17px;height:17px}
+.isl-gap{flex:none;height:30px;transition:width calc(420ms*var(--k)) var(--e)}
+/* Вкладки расступаются под видео и смыкаются в такт чёлке (.isl.vid и .isl.vid-out). */
+.isl-gap.vid{transition:width calc(460ms*var(--k)) cubic-bezier(.3,.3,0,1)}
+.isl-gap.vid-out{transition:width calc(300ms*var(--k)) cubic-bezier(.4,0,.2,1)}
+/* Вкладки сбоку, островок «Сверху»: страница опускается на полосу под чёлку. */
+.app.isl-strip .content{margin-top:32px}
+.app.isl-strip-mini .content{margin-top:10px}
+/* Linux: страница встаёт под чёлку сразу — без анимации отступа её webview менял бы
+   размер каждый кадр. */
+.app.isl-instant .content{transition:background-color var(--d3),border-radius var(--d2)}
+/* Вкладки сбоку, островок «В боковой панели»: карточка во всю ширину панели над
+   вкладками, видео выезжает под ней. Место под неё держит .isl-slot. */
+.isl-slot{flex:none;height:0;transition:height calc(420ms*var(--k)) var(--e)}
+.isl.panel{width:var(--pw);height:34px;border-radius:12px;transform:none;opacity:0;
+  transition:opacity calc(220ms*var(--k)),height calc(460ms*var(--k)) var(--sp),border-radius calc(300ms*var(--k)) var(--e),top calc(300ms*var(--k)) var(--e)}
+.isl.panel.on{transform:none;opacity:1}
+.isl.panel::before,.isl.panel::after{display:none}
+.isl.panel .isl-c{height:34px}
+.isl.panel.vid{width:var(--pw);border-radius:12px 12px 0 0}
+.isl.panel.open{width:var(--pw);height:var(--oh);border-radius:12px}
+.isl.panel.mini,.isl.panel.mini:hover{width:var(--pw);height:6px;border-radius:3px}
+.isl.panel.mini:hover{height:10px}
+/* Свернуть — только при наведении, справа в чёлке. */
+.isl-fold{opacity:0;transition:opacity var(--d1)}
+.isl:hover .isl-fold,.isl.vid .isl-fold,.isl.wide .isl-fold{opacity:1}
+.isl-st{display:grid;place-items:center;color:#b8b8b8;margin-right:2px}
+.isl-st .i{width:15px;height:15px}
+.isl.vid .isl-r,.isl .isl-r:has(.isl-fold){display:flex;align-items:center;gap:1px;width:auto;height:24px}
+/* Свёрнутый островок: тонкая полоска у верхнего края, вкладкам не мешает.
+   Внутри — полоска состояния (загрузка — прогресс). Клик разворачивает. */
+.isl.mini{width:64px;height:10px;border-radius:0 0 8px 8px;cursor:pointer}
+.isl.mini:hover{width:92px;height:14px;border-radius:0 0 10px 10px}
+.isl.mini::before,.isl.mini::after{display:none}
+.isl.mini .isl-c,.isl.mini .isl-x{display:none}
+.isl-pb{display:none;position:absolute;left:12px;right:12px;bottom:2px;height:3px;border-radius:2px;background:#ffffff26;overflow:hidden}
+.isl.mini .isl-pb{display:block}
+.isl-pb i{display:block;height:100%;width:100%;background:#d6d6d6;border-radius:2px;transition:width calc(300ms*var(--k))}
+.isl.mini.dl .isl-pb i{background:#7ee08a}
+
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+@media (prefers-reduced-motion:reduce){:root{--k:0}}
+
+/* ---------- панель закладок (ui/bookmarks.js) ---------- */
+:root{--bm-h:30px}
+.bmbar{display:flex;align-items:center;gap:2px;height:var(--bm-h);padding:0 var(--gap) 2px;flex:none;min-width:0}
+.app[data-bar=bottom]:not([data-layout=side]) .bmbar{padding:2px var(--gap) 0}
+.bm-list{flex:1;display:flex;align-items:center;gap:2px;min-width:0;height:100%;overflow:hidden}
+.bm{display:flex;align-items:center;gap:6px;height:24px;max-width:180px;padding:0 8px 0 6px;border-radius:calc(var(--r)*.6);color:var(--t2);flex:none;transition:background-color var(--d1),color var(--d1)}
+.bm:hover,.bm.ctx{background:var(--s1);color:var(--t1)}
+.bm:active{background:var(--s2)}
+.bm.cut{visibility:hidden}
+.bm .fav{width:14px;height:14px;border-radius:4px;font-size:9px}
+.bm-ic{display:grid;place-items:center;color:var(--t2)}
+.bm-ic .i{width:15px;height:15px}
+.bm-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.bm-more.off{visibility:hidden}
+.bm-more.ctx{background:var(--s1);color:var(--t1)}
+/* Вкладки сбоку: панель — над страницей и панелью ИИ, боковая панель на всю высоту. */
+[data-layout=side] .bmbar{position:absolute;top:var(--gap);left:calc(var(--gap) + var(--side-at) + var(--side-m));right:var(--gap);padding:0 0 2px}
+.app.bm-on[data-layout=side] .main{padding-top:calc(var(--gap) + var(--bm-h))}
+.app.bm-on[data-layout=side] .side{margin-top:calc(-1*var(--bm-h))}
+.app.bm-on[data-layout=side] .sheet{top:calc(var(--gap) + var(--bm-h))}
+/* Папка и «»»: меню в стиле меню вкладки. */
+.dlp.bmm{min-width:220px;max-width:min(420px,calc(100vw - 16px));max-height:min(560px,calc(100vh - 16px))}
+.bmm .tm-i{flex:none}
+.bmm .tm-ic .fav{width:16px;height:16px}
+.bmm .bm-t{flex:1}
+.bmm .bm-go{display:grid;color:var(--t3);margin-left:6px}
+.bmm .bm-go .i{width:13px;height:13px}
+.bmm .tm-i.dir .tm-k{margin-left:12px}
+.bmm .bm-back{color:var(--t2)}
+.bm-empty{padding:8px 12px;color:var(--t3)}
+/* Перетаскивание: черта — куда встанет, подсветка — в какую папку ляжет, у курсора — что тащат. */
+.bm.drag-src,.bmm .tm-i.drag-src{opacity:.45}
+.bm.bm-into,.bm-more.bm-into,.bmm .tm-i.bm-into{background:color-mix(in oklab,var(--acc) 22%,transparent);color:var(--t1)}
+.bm-drop{position:fixed;z-index:25;display:none;border-radius:1px;background:var(--acc);pointer-events:none}
+.bm-drop.on{display:block}
+.bm.bm-ghost{position:fixed;left:0;top:0;z-index:24;background:var(--s1);color:var(--t1);box-shadow:var(--shadow);opacity:.85;pointer-events:none;transition:none}
+
+/* Панель ИИ уезжает так же, как выезжала (ui/app.js, renderAi); страница расширяется после. */
+.app.ai-closing .ai{display:flex;animation:slideOut var(--d3) var(--e) both;pointer-events:none}
+.app.ai-closing .resizer{pointer-events:none;opacity:0}
+/* ---------- уход кнопок (ui/motion.js): появление наоборот ---------- */
+.tr.out,.zm.out,.dl.out,.upd.out{animation:popOut var(--d2) var(--e) both;pointer-events:none}
+.beta-box{display:flex;flex-direction:column;gap:10px}
+.sheet .beta-box textarea{min-height:72px;padding:9px 12px;font:inherit;line-height:1.5;resize:vertical}
+/* Приглашение бывшим бета-тестерам (ui/betainvite.js). */
+.biv-field{margin:12px 2px 0}
+.biv-field input{width:100%;height:36px;background:var(--bg);border:0;border-radius:calc(var(--r)*.75);padding:0 12px;outline:0;color:var(--t1);font:inherit;box-shadow:inset 0 0 0 1px var(--line);user-select:text}
+.biv-field input:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.biv-field input.bad{box-shadow:inset 0 0 0 2px #e5484d}
+.biv-err{display:block;margin:6px 4px 0;color:#e5484d;font-size:calc(var(--fs) - 1px)}
+.biv-cmd{margin:10px 2px 0;padding:10px 12px;border-radius:calc(var(--r)*.75);background:var(--bg);color:var(--t1);font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all;user-select:text}
+
+/* ---------- фон окна, стекло, объём, свои цвета (applyLook в app.js) ----------
+   .wall — фон под всем интерфейсом: цвет, градиент или своя картинка. Панели — это он же,
+   размытый (--glass-blur) и прикрытый цветом темы (--veil: чем прозрачнее панели, тем меньше).
+   На новой вкладке фон чистый, только затемнён (--wall-dim). Страница сайта — свой webview
+   поверх интерфейса, её это не касается. */
+.wall{position:fixed;inset:0;z-index:-1;display:none;overflow:hidden;pointer-events:none}
+[data-wall] .wall{display:block}
+.wall::before{content:"";position:absolute;inset:calc(var(--glass-blur,0px)*-2);background:var(--wall) center/cover no-repeat;filter:blur(var(--glass-blur,0px))}
+.wall::after{content:"";position:absolute;inset:0;background:var(--bg);opacity:var(--veil,1);transition:background-color var(--d3)}
+.nt-wall{position:absolute;inset:0;display:none;pointer-events:none;background:var(--wall) center/cover no-repeat fixed}
+.nt-wall::after{content:"";position:absolute;inset:0;background:var(--bg);opacity:var(--wall-dim,0)}
+[data-wall-nt] .nt-wall{display:block}
+[data-wall-nt] .nt-glow{display:none}
+/* Вкладка и адресная строка на фоне — тоже стекло: сквозь них виден фон. */
+[data-wall] .tab.on{background:color-mix(in oklab,var(--tab-on,var(--s1)) calc(100% - var(--glass)*45%),transparent)}
+[data-wall] .tab:not(.on):hover{background:color-mix(in oklab,var(--s1) calc(55% - var(--glass)*25%),transparent)}
+[data-wall] .omni{background:color-mix(in oklab,var(--omni-bg,var(--s1)) calc(100% - var(--glass)*45%),transparent)}
+[data-wall-nt] .newtab{--nt-field:color-mix(in oklab,var(--omni-bg,var(--s1)) 82%,transparent)}
+/* Подписи на картинке: ярче обычного и с мягкой тенью цвета темы, чтобы читались на любом фоне. */
+[data-wall-nt] .newtab{--t3:var(--t2);text-shadow:0 1px 8px color-mix(in oklab,var(--bg) 75%,transparent)}
+[data-wall-nt] .nt-search{text-shadow:none}
+/* Свой цвет вкладки и адресной строки: текст и значки на них — чёрные или белые. */
+[data-col-tab] .tab.on{--t1:var(--tab-on-fg);--t2:color-mix(in oklab,var(--tab-on-fg) 70%,var(--tab-on));--t3:color-mix(in oklab,var(--tab-on-fg) 50%,var(--tab-on));--ic:var(--t2)}
+[data-col-omni] .omni,[data-col-omni] .nt-search{--t1:var(--omni-bg-fg);--t2:color-mix(in oklab,var(--omni-bg-fg) 70%,var(--omni-bg));--t3:color-mix(in oklab,var(--omni-bg-fg) 50%,var(--omni-bg));--ic:var(--t2)}
+/* Объём: 0 — плоско, как было; дальше — тень под вкладкой, адресной строкой и страницей,
+   блик по верхнему краю и тонкая обводка. */
+:root{--dp:0;--dp-a:.55;--dp-hl:.1}
+[data-mode=light]{--dp-a:.2;--dp-hl:.8}
+:root{--dp-sh:0 calc(var(--dp)*3px) calc(var(--dp)*10px) rgb(0 0 0/calc(var(--dp)*var(--dp-a))),inset 0 1px oklch(1 0 0/calc(var(--dp)*var(--dp-hl))),0 0 0 calc(var(--dp)*.5px) var(--line)}
+.tab.on:not(.drag),.omni:not(.focus):not(.nf){box-shadow:var(--dp-sh)}
+.ib:hover{box-shadow:inset 0 1px oklch(1 0 0/calc(var(--dp)*var(--dp-hl)*.8)),0 calc(var(--dp)*2px) calc(var(--dp)*6px) rgb(0 0 0/calc(var(--dp)*var(--dp-a)*.6))}
+.content{box-shadow:0 calc(var(--dp)*12px) calc(var(--dp)*34px) calc(var(--dp)*-8px) rgb(0 0 0/calc(var(--dp)*var(--dp-a))),0 0 0 calc(var(--dp)*1px) var(--line)}
+/* Настройки: свой цвет части (кружок с палитрой, крестик «как в теме»), картинка фона, порядок. */
+.cp{position:relative;display:block;width:28px;height:28px;border-radius:50%;overflow:hidden;flex:none;background:var(--sw);box-shadow:inset 0 0 0 1px rgb(127 127 127/.35);transition:transform var(--d1) var(--sp)}
+.cp:hover{transform:scale(1.1)}
+.cp.big{width:34px;height:34px}
+.cp input{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);opacity:0;border:0;padding:0;cursor:default}
+.cp:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.cps{display:flex;align-items:center;gap:10px}
+.cpick{display:inline-flex;align-items:center;gap:6px}
+.cp-auto{display:none;color:var(--t3);font-size:calc(var(--fs) - 1px)}
+.cpick.auto .cp-auto{display:inline}
+.cpick.auto .cp{background:repeating-linear-gradient(135deg,var(--s2) 0 4px,var(--s3) 4px 8px)}
+.cpick.auto .cp-x{visibility:hidden}
+.wp{display:flex;align-items:center;gap:10px}
+.seg[data-key=bgKind]{align-self:flex-start}
+.wp-thumb{width:64px;height:40px;border-radius:calc(var(--r)*.6);background:var(--s2) center/cover no-repeat;box-shadow:inset 0 0 0 1px var(--line)}
+.wp-thumb.none{background-image:repeating-linear-gradient(135deg,var(--s2) 0 6px,var(--s1) 6px 12px)}
+.ord{display:flex;flex-wrap:wrap;gap:6px;padding:4px;border-radius:calc(var(--r) + 2px);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);touch-action:none}
+.och{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px 0 10px;border-radius:calc(var(--r)*.75);background:var(--s1);color:var(--t1);box-shadow:0 0 0 1px var(--line);cursor:grab;transition:background-color var(--d1),box-shadow var(--d2),transform var(--d2) var(--e)}
+.och .i{color:var(--t2)}
+.och:hover{background:var(--s2)}
+.och:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ord.drag .och{cursor:grabbing}
+.och.lift{position:relative;z-index:2;background:var(--s2);box-shadow:var(--shadow),0 0 0 1.5px var(--acc);transition:none}
+.ord-btns{margin:2px 0 12px}
+.cps .cpick{position:relative}
+.cps .cp-x{position:absolute;right:-7px;top:-7px;width:18px;height:18px;border-radius:50%;background:var(--s2);box-shadow:0 0 0 2px var(--s1)}
+.cps .cp-x .i{width:10px;height:10px}
+
+/* ---------- помощник в настройках (ui/helper.js) ---------- */
+.ssec[data-sec=helper]:not([hidden]){display:flex;flex-direction:column;min-height:100%}
+.hp{display:flex;flex-direction:column;flex:1}
+.hp-log{flex:1;display:flex;flex-direction:column;gap:14px;padding:6px 0 18px}
+.hp-m{display:flex;flex-direction:column;gap:8px;animation:rise var(--d3) var(--e) both}
+.hp-m.me{align-items:flex-end}
+.hp-b{max-width:min(560px,86%);padding:10px 14px;border-radius:16px;line-height:1.5;user-select:text;overflow-wrap:anywhere}
+.hp-m.me .hp-b{background:var(--acc);color:var(--acc-fg);border-bottom-right-radius:6px}
+.hp-m.bot .hp-b{align-self:flex-start;background:color-mix(in oklab,var(--bg) 50%,var(--s1));color:var(--t1);border-bottom-left-radius:6px}
+.hp-b>small{display:block;margin-top:6px;color:var(--t3)}
+.hp-undo{display:flex;margin-top:8px;height:30px!important;padding:0 12px!important}
+.hp-typing{display:flex;gap:5px;padding:15px 16px}
+.hp-typing i{width:6px;height:6px;border-radius:50%;background:var(--t3);animation:pulse 1s ease-in-out infinite}
+.hp-typing i:nth-child(2){animation-delay:.15s}
+.hp-typing i:nth-child(3){animation-delay:.3s}
+.hp-card .card{margin:6px 0 0}
+.hp-block{margin-top:6px}
+.hp-where{display:flex;align-items:center;gap:6px;color:var(--t3);font-size:12px;margin-top:4px}
+.hp-where .i{width:14px;height:14px}
+.hp-where .lnk{margin-left:auto;font-size:12px}
+.hp-secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.hp-sec{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:calc(var(--r) + 2px);background:color-mix(in oklab,var(--bg) 50%,var(--s1));text-align:left;transition:background-color var(--d1),transform var(--d1) var(--e)}
+.hp-sec:hover{background:var(--s2)}
+.hp-sec:active{transform:scale(.985)}
+.hp-sec>.i:first-child{color:var(--acc);flex:none}
+.hp-sec span{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.hp-sec b{font-weight:500;color:var(--t1)}
+.hp-sec small{color:var(--t3);font-size:12px;line-height:1.35}
+.hp-sec>.i:last-child{width:16px;height:16px;color:var(--t3);flex:none}
+.hp-chips{display:flex;flex-wrap:wrap;gap:6px}
+.hp-chip{height:32px;padding:0 13px;border-radius:99px;background:var(--bg);color:var(--t2);box-shadow:inset 0 0 0 1px var(--line);transition:background-color var(--d1),color var(--d1),transform var(--d1) var(--e)}
+.hp-chip:hover{background:var(--s2);color:var(--t1)}
+.hp-chip:active{transform:scale(.97)}
+.hp-ask{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;padding:10px 0 2px;background:var(--s1);z-index:1}
+.sheet .hp-ask input[type=text]{flex:1;height:44px;border-radius:22px;padding:0 18px}
+.hp-go{width:44px;height:44px;border-radius:50%;background:var(--acc);color:var(--acc-fg)}
+.hp-go:hover{background:color-mix(in oklab,var(--acc) 88%,var(--t1));color:var(--acc-fg)}
+/* ИИ думает над вопросом: новый не отправить, пока не ответит. */
+.hp.busy .hp-go{opacity:.45;pointer-events:none}
+.hp-flash{animation:hpFlash 2.4s var(--e)}
+@keyframes hpFlash{0%,40%{background:color-mix(in oklab,var(--acc) 16%,transparent);box-shadow:0 0 0 8px color-mix(in oklab,var(--acc) 16%,transparent);border-radius:8px}}
+
+/* Панель ИИ — одно целое с Google AI Mode: сверху во всю ширину его ответ, под ним
+   разговор с помощником (не выше половины панели) и строка — там же, где поле в самом
+   Google. Без Google (кнопка «Помощник», Настройки) вся панель — чат.
+   Цвета панель берёт со страницы Google (ai_look в app.js): фон и текст — её, поля и
+   карточки — цвет её поля ввода, рамки — его рамка. Пока их нет — свои. Текст — тоже
+   Google: тему он меняет только с новой страницей, и до неё фон может быть тёмным
+   при светлой теме Axiom. */
+.ai.tint{--s1:var(--ai-bg);--pg:var(--ai-bg);
+  --t1:var(--ai-text);--t2:color-mix(in srgb,var(--ai-text) 72%,var(--ai-bg));--t3:color-mix(in srgb,var(--ai-text) 52%,var(--ai-bg));
+  --bg:var(--ai-field,color-mix(in srgb,var(--ai-bg),var(--t1) 10%));
+  --line:var(--ai-edge,color-mix(in srgb,var(--ai-bg),var(--t1) 18%));
+  --s2:color-mix(in srgb,var(--ai-bg),var(--ai-text) 7%);--s3:color-mix(in srgb,var(--ai-bg),var(--ai-text) 12%)}
+.ai-src{display:none;margin-right:4px;color:var(--t3);font-size:11.5px;white-space:nowrap}
+.ai.g .ai-src{display:block}
+.ai:not(.g) .ai-g{display:none}
+.ai-chat{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 10px}
+.ai.g .ai-chat{flex:0 1 auto;max-height:45%;padding-top:4px}
+.ai-body{display:none}
+.ai.g .ai-body{display:block}
+.ai-chat .hp{min-height:0}
+.ai.g .ai-chat .hp,.ai.g .ai-chat .hp-log{flex:0 1 auto}
+.ai.g .ai-chat .hello{display:none}
+.ai-chat .hp-log{overflow:auto;min-height:0;gap:14px;padding:4px 2px 10px}
+/* С Google на экране разговор в панели один — его. Переписки с помощником не видно:
+   от неё остаётся последний ответ — строка над полем («Готово — светлый режим», «Вернуть»,
+   ссылка на настройку), и та уходит со следующим вопросом Google (.folded). */
+.ai.g .ai-chat .hp-log{padding:0;overflow:hidden}
+.ai.g .ai-chat .hp-log>:not(:last-child),.ai.g .ai-chat .hp-log>.hp-m.me,.ai.g .ai-chat .hp.folded .hp-log{display:none}
+.ai.g .ai-chat .hp-log>.hp-m.bot{margin:2px 0 8px;padding:8px 12px 9px 42px;border-radius:16px;background:var(--s2)}
+.ai.g .ai-chat .hp-log>.hp-m.bot .hp-av{left:10px;top:7px}
+.ai.g .ai-chat .hp-card .card,.ai.g .ai-chat .hp-secs,.ai.g .ai-chat .hp-chips{display:none}
+.ai-chat .hp-log::-webkit-scrollbar{width:8px}
+.ai-chat .hp-log::-webkit-scrollbar-thumb{background:var(--s3);border-radius:4px;border:2px solid var(--s1)}
+/* Пустой экран: значок, вопрос, подсказки карточками. */
+.hp-hero{display:flex;flex-direction:column;align-items:center;gap:6px;margin:auto 0;padding:16px 4px 8px;text-align:center}
+.hp.started .hp-hero{display:none}
+/* Разговор прижат к строке, как в мессенджере. */
+.ai-chat .hp.started .hp-hero+.hp-m{margin-top:auto}
+.hp-hero-ic{display:grid;place-items:center;width:46px;height:46px;margin-bottom:6px;border-radius:15px;color:var(--acc);background:color-mix(in oklab,var(--acc) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--acc) 24%,transparent)}
+.hp-hero-ic .i{width:22px;height:22px}
+.hp-hero>b{font-size:calc(var(--fs) + 5px);font-weight:600;letter-spacing:-.01em;color:var(--t1)}
+.hp-hero>p{max-width:300px;margin:0 0 12px;color:var(--t2);line-height:1.45}
+.hp-sugg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;width:100%}
+.hp-sug{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:12px;text-align:left;line-height:1.3;color:var(--t1);background:color-mix(in oklab,var(--bg) 55%,var(--s1));box-shadow:inset 0 0 0 1px var(--line);transition:background-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--e)}
+.hp-sug .i{flex:none;width:16px;height:16px;color:var(--acc)}
+.hp-sug:hover{background:var(--s2);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--acc) 30%,transparent)}
+.hp-sug:active{transform:scale(.98)}
+.hp-hero>small{max-width:300px;margin-top:12px;color:var(--t3);font-size:11.5px;line-height:1.4}
+/* Разговор — как у Google: свой текст — пузырь справа, ответ помощника — текст со значком ИИ. */
+.ai-chat .hp-m.me .hp-b{max-width:85%;padding:9px 15px;border-radius:20px 4px 20px 20px;background:var(--s2);color:var(--t1)}
+.ai-chat .hp-m.bot{position:relative;padding-left:32px}
+.hp-av{position:absolute;left:0;top:0;display:grid;place-items:center;width:24px;height:24px;border-radius:8px;color:var(--acc);background:color-mix(in oklab,var(--acc) 15%,transparent)}
+.hp-av .i{width:14px;height:14px}
+.ai-chat .hp-m.bot .hp-b{max-width:100%;padding:3px 0 0;border-radius:0;background:none;color:var(--t1)}
+.ai-chat .hp-m.bot .hp-typing{padding:10px 0 0}
+.ai-chat .hp-undo{display:flex;width:max-content;align-items:center;gap:6px;margin-top:8px;height:28px!important;padding:0 12px!important;border-radius:99px;background:var(--s2);color:var(--t1);font-size:12px}
+.ai-chat .hp-undo .i{width:14px;height:14px}
+/* Строка: одна капсула, кнопка внутри; фокус — акцентом, пока помощник думает — свечение бежит по краю. */
+.ai-chat .hp-ask{position:relative;gap:6px;margin:2px 0 10px;padding:4px 4px 4px 16px;border-radius:24px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow var(--d1)}
+.ai-chat .hp-ask:focus-within{box-shadow:inset 0 0 0 1.5px var(--acc),0 0 0 4px color-mix(in oklab,var(--acc) 15%,transparent)}
+.ai-chat .hp-ask input[type=text]{flex:1;min-width:0;height:36px;padding:0;border:0;border-radius:0;background:none;outline:0;box-shadow:none;user-select:text}
+.ai-chat .hp-go{width:36px;height:36px}
+.ai-chat .hp-go .i{width:16px;height:16px}
+.ai-chat .hp.busy .hp-ask::before{content:"";position:absolute;inset:0;padding:1.5px;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(90deg,transparent 35%,var(--acc) 50%,transparent 65%) 0 0/300% 100%;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  animation:hpShine calc(1.2s*var(--k)) linear infinite}
+@keyframes hpShine{from{background-position:100% 0}to{background-position:0 0}}
+.ai-chat .card{padding:2px 14px}
+.ai-chat .srow{gap:12px;min-height:54px}
+.ai-chat .srow.col{gap:10px}
+.ai-chat .sl b{font-size:var(--fs)}
+.ai-chat select{height:34px;min-width:0;max-width:150px;background:var(--bg);border:0;border-radius:calc(var(--r)*.75);padding:0 8px;outline:0;box-shadow:inset 0 0 0 1px var(--line)}
+.ai-chat input[type=text]:not(.hp-in){height:34px;min-width:0;background:var(--bg);border:0;border-radius:calc(var(--r)*.75);padding:0 10px;outline:0;box-shadow:inset 0 0 0 1px var(--line)}
+.ai-chat .seg button{padding:0 10px}
+.ai-chat .lcards,.ai-chat .presets{grid-template-columns:repeat(2,1fr);gap:8px}
+.ai-chat .hp-secs{grid-template-columns:1fr}
+.ai-chat .krow{gap:10px}
+/* Лист настроек при открытой панели — слева от неё, а не поверх: ответ помощника
+   и строка, к которой он ведёт, видны рядом. */
+.app.ai-open:not(.ai-closing) .sheet{right:calc(var(--gap) + min(var(--ai-w),65vw) + max(var(--gap),6px))}
+
+/* ---------- разделённый вид (src/tabs/split.rs) ----------
+   Две вкладки рядом: область страницы делится на две половины с промежутком 8 px
+   (в нём разделитель) и рамкой 2 px вокруг каждой — у активной она цвета акцента.
+   Сами страницы — нативные webview внутри рамок; места половин app.js (svPanes)
+   считает по той же формуле, что и Rust. Новая вкладка и заглушка пробуждения —
+   в своей половине. */
+.content.sv{background:transparent;box-shadow:none}
+.svw{position:absolute;inset:0;display:none;pointer-events:none}
+.content.sv .svw{display:block}
+.sv-pane{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--pg);box-shadow:inset 0 0 0 2px var(--line);transition:box-shadow var(--d2)}
+.sv-pane.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.sv-bar{position:absolute;top:0;bottom:0;pointer-events:auto;cursor:col-resize;touch-action:none}
+.sv-bar::after{content:"";position:absolute;top:50%;left:50%;width:4px;height:40px;margin:-20px 0 0 -2px;border-radius:2px;background:var(--s3);transition:background-color var(--d1),height var(--d2) var(--e),margin var(--d2) var(--e)}
+.sv-bar:hover::after,.sv-bar.drag::after{height:64px;margin-top:-32px;background:var(--acc)}
+.content.sv .newtab{inset:2px auto 2px var(--sv-nt-x,0);width:var(--sv-nt-w,100%);border-radius:2px}
+.content.sv .sleeping{inset:2px auto 2px var(--sv-zz-x,0);width:var(--sv-zz-w,100%)}
+/* В полосе пара — одна плашка из двух вкладок: общая обводка, между ними — черта. */
+.tablist .tab.svl,.tablist .tab.svr{--sv-ring:color-mix(in oklab,var(--acc) 45%,transparent)}
+.tablist .tab.svl{border-top-right-radius:0;border-bottom-right-radius:0;box-shadow:inset 1px 0 var(--sv-ring),inset 0 1px var(--sv-ring),inset 0 -1px var(--sv-ring)}
+.tablist .tab.svr{margin-left:-2px;border-top-left-radius:0;border-bottom-left-radius:0;box-shadow:inset -1px 0 var(--sv-ring),inset 0 1px var(--sv-ring),inset 0 -1px var(--sv-ring),inset 1px 0 color-mix(in oklab,var(--acc) 25%,transparent)}
+.tablist .tab.svl:not(.on),.tablist .tab.svr:not(.on){background:color-mix(in oklab,var(--s1) 40%,transparent)}
+[data-layout=side] .tablist .tab.svl{border-radius:calc(var(--r)*.8) calc(var(--r)*.8) 0 0;box-shadow:inset 1px 0 var(--sv-ring),inset -1px 0 var(--sv-ring),inset 0 1px var(--sv-ring)}
+[data-layout=side] .tablist .tab.svr{margin-left:0;margin-top:-2px;border-radius:0 0 calc(var(--r)*.8) calc(var(--r)*.8);box-shadow:inset 1px 0 var(--sv-ring),inset -1px 0 var(--sv-ring),inset 0 -1px var(--sv-ring),inset 0 1px color-mix(in oklab,var(--acc) 25%,transparent)}

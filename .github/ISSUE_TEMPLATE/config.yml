@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Уязвимость
+    url: https://github.com/valeriazalupa228-stack/Axiom-Browser/blob/main/SECURITY.md#нашли-уязвимость
+    about: Не в открытые Issues — напишите напрямую, чтобы её успели закрыть до того, как о ней узнают все.
