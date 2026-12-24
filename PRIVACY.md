@@ -8,7 +8,7 @@ _English version below._
 
 **Статистика использования** — на сервер разработчика (`179-254-172-240.sslip.io`).
 - Когда: раз в час, пока Axiom открыт, и при запуске.
-- Что: версия Axiom (у бета-версии — с номером сборки, например `0.6.3-beta.190`), система (Windows или Linux) и несколько отметок «да/нет»: новая установка; первый запуск за день, неделю, месяц; только что обновился; первый запуск этой версии сегодня; переносили ли данные из другого браузера (один раз, без названия браузера и без того, что перенесено); отметка «в счёт часа», по которой видно, сколько браузеров открыто; если включены бета-версии — «бетатестер: первый запуск за день, неделю, месяц», «включил бету» и, когда её выключат, «выключил бету» (по ним видно, сколько людей в бете).
+- Что: версия Axiom, система (Windows или Linux) и несколько отметок «да/нет»: новая установка; первый запуск за день, неделю, месяц; только что обновился; первый запуск этой версии сегодня; переносили ли данные из другого браузера (один раз, без названия браузера и без того, что перенесено); отметка «в счёт часа», по которой видно, сколько браузеров открыто.
 - Чего нет: номера браузера или иного идентификатора, адресов, истории, имени пользователя. По этим данным нельзя узнать конкретного человека.
 - Выключить: «Статистика использования». Тогда фоном на сервер разработчика не уходит ничего, в том числе вопрос об ответах на старые сообщения (см. ниже). Ответы на сообщения, которые вы отправили сами, приходят и при выключенной статистике.
 
@@ -16,12 +16,6 @@ _English version below._
 - Когда: только если Axiom вылетел или упал процесс страницы, при следующем запуске.
 - Что: что сломалось и где (сообщение, место в коде, стек), конец журнала `axiom.log`, версия и система. На Linux, если вылет принял systemd-coredump, — ещё имя упавшего процесса Axiom или его движка, сигнал и стек (без командной строки и дампа памяти). Адреса страниц, пути с именем пользователя, почта и токены вычищаются ещё до записи отчёта на диск.
 - Выключить: «Отправлять отчёты об ошибках». Тогда отчёты удаляются, никуда не уходя.
-
-**Проверка обновлений** — на GitHub (`github.com`), у бета-тестеров — ещё и на сервер разработчика.
-- Когда: раз в 6 часов, у бета-тестеров — раз в полчаса.
-- Что: обычный запрос страницы последнего выпуска; в заголовке `User-Agent` — версия Axiom. Обновление скачивается только после нажатия «Обновить». У бета-тестеров (их заявку одобрили) номер беты и сама бета запрашиваются с сервера разработчика вместе со случайным ключом заявки — по нему сервер отдаёт бету только своим.
-- Бета-сборка, у которой нет одобренной заявки (бета была открытой или доступ отозвали), сама скачивает последний выпуск с GitHub и возвращается на него. Тем, кто был в открытой бете, перед этим окошко предлагает оставить ник в Telegram для группы бета-тестеров (см. ниже).
-- Выключить: «Проверять автоматически».
 
 **Подсказки поиска** — в выбранную поисковую систему (по умолчанию DuckDuckGo): `duckduckgo.com/ac`, `www.google.com/complete/search`, `suggest.yandex.ru`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest`, `www.startpage.com/osuggestions` или `ac.ecosia.org`.
 - Когда: пока вы набираете текст в адресной строке или в поиске новой вкладки, ещё до Enter.
@@ -37,10 +31,6 @@ _English version below._
 - Когда: только если вы отправляли сообщение, раз в 20 минут в течение месяца после отправки.
 - Что: случайный ключ вашего сообщения. С браузером и статистикой он не связан.
 - Если Axiom обновился с версии, где ключей ещё не было, он спрашивает и об ответах на старые сообщения. В этом запросе ваших данных нет: сервер присылает проверочные хэши, сверка идёт на вашем компьютере, и только при совпадении браузер отправляет строку своего журнала, которая уже была в том сообщении.
-
-**Заявка на бета-тест** — на сервер разработчика.
-- Когда: только если вы подали заявку («Настройки → Система → Бета-тест») или оставили ник в приглашении для бывших бета-тестеров. Пока заявка ждёт решения, Axiom раз в минуту спрашивает, что решили.
-- Что: случайный ключ заявки (с браузером и статистикой он не связан), что вы написали (как связаться — ник в Telegram или почта, — и пару слов о себе), версия Axiom и система. На сервере ключ хранится только хэшем, а контакт видит только разработчик.
 
 ## Что уходит только по вашему действию
 
@@ -83,7 +73,7 @@ Chrome Web Store открывается по вашей кнопке в наст
 - Статистика — только счётчики по дням, версиям и системам; отметки за последние 48 часов лежат по 10-минутным промежуткам.
 - IP-адрес на диск не записывается. Сервер держит его в памяти недолго и только затем, чтобы ограничивать частоту запросов.
 - Отчёты и сообщения хранятся 90 дней и не больше 2000 штук. Файлам из «Сообщить о проблеме» отведено 2 ГБ, самые старые удаляются первыми.
-- Заявки на бета-тест — пока разработчик их не удалит: ключ — хэшем, контакт и пара слов о себе — как вы их написали, когда браузер последний раз спрашивал о заявке.
+- Ранее поданные заявки на бета-тест — пока разработчик их не удалит: ключ — хэшем, контакт и пара слов о себе — как вы их написали, когда браузер последний раз спрашивал о заявке.
 - Код сервера открыт: [`server/stats.py`](server/stats.py).
 
 Вопросы — в [Issues](https://github.com/valeriazalupa228-stack/Axiom-Browser/issues).
@@ -95,11 +85,9 @@ Chrome Web Store открывается по вашей кнопке в наст
 Pages, history, bookmarks, passwords and cookies stay on your computer. The password manager has no account, server or sync: records live in encrypted containers inside the local profile and are unlocked only by your master password. Axiom itself sends very little, and every item below can be turned off in Settings (System; search suggestions in Search and AI; ad filter lists in Security). The first-run welcome screen shows the same list with the switches.
 
 **Sent automatically:**
-- **Usage statistics** to the developer's server (`179-254-172-240.sslip.io`), hourly while Axiom is open and at start: Axiom version, OS (Windows or Linux) and a few yes/no flags (new install; first run today, this week, this month; just updated; first run of this version today; data imported from another browser, once, without the browser's name or the data; an "hourly" flag used to count open browsers; with beta versions on: beta tester's first run today, this week, this month, "joined the beta" and, once beta is turned off, "left the beta", used to count beta testers). No identifier, URLs, history or user name. Switch: «Статистика использования» (usage statistics). When it is off, nothing goes to the developer's server in the background except checks for replies to messages you sent yourself.
+- **Usage statistics** to the developer's server (`179-254-172-240.sslip.io`), hourly while Axiom is open and at start: Axiom version, OS (Windows or Linux) and a few yes/no flags (new install; first run today, this week, this month; just updated; first run of this version today; data imported from another browser, once, without the browser's name or the data; an "hourly" flag used to count open browsers). No identifier, URLs, history or user name. Switch: «Статистика использования» (usage statistics). When it is off, nothing goes to the developer's server in the background except checks for replies to messages you sent yourself.
 - **Crash reports** to the developer's server, only after a crash: error message, code location, stack trace, the tail of `axiom.log`, version and OS; on Linux, if systemd-coredump caught the crash, also the name of the crashed Axiom or engine process, the signal and its stack (no command line, no memory dump). URLs, user-name paths, e-mail addresses and tokens are removed before the report is written to disk. Switch: «Отправлять отчёты об ошибках» (send crash reports); when off, reports are deleted unsent.
 - **Search suggestions** to the chosen search engine (DuckDuckGo by default) while you type in the address bar or the new-tab search, before you press Enter: the typed text (up to 120 characters) and the same `User-Agent` as the tabs, no cookies. Input that looks like a site address is never sent; a custom search URL gets no suggestions. Switch: «Подсказки поисковой системы» in Settings → Search and AI. Your own past searches from history are suggested offline either way.
-- **Update checks** to GitHub, every 6 hours (beta testers: every 30 minutes); the `User-Agent` header carries the Axiom version. Beta testers (approved application) also ask the developer's server for the latest beta, sending their application's random key, which the server needs to hand out beta builds. A beta build without an approved application downloads the latest release from GitHub and goes back to it; former testers of the open beta are first asked for a Telegram nick for the beta testers group. Switch: «Проверять автоматически» (check automatically).
-- **Beta application** to the developer's server, only if you applied (Settings → System → Beta test) or left a Telegram nick in the invitation for former beta testers: a random application key (not linked to the browser or statistics; the server keeps only its hash), your contact and the few words you wrote, Axiom version and OS. While the application is pending, Axiom asks every 20 minutes what was decided.
 - **Ad filter lists** from the EasyList list server (`easylist-downloads.adblockplus.org`, fallback for EasyList `easylist.to`), every 4 days (first check 20 seconds after start, retry in an hour on failure) and on «Проверить» in Settings → Security: plain downloads of `easylist.txt` and `advblock.txt` (RuAdList) with the Axiom version in `User-Agent` and `If-Modified-Since` so an unchanged list is not downloaded again. Nothing about you, your tabs or the sites you open is sent: Axiom decides what to block locally. Switch: «Обновлять списки фильтров» in Settings → Security; when off, the lists built into Axiom are used (they update with Axiom). Ad blocking itself («Блокировать рекламу») sends nothing.
 - **Replies to "Report a problem"**: only if you sent a message, every 20 minutes for a month, using that message's random reply key, which is not linked to the browser or to the statistics.
 

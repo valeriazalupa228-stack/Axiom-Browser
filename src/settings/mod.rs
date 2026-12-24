@@ -126,10 +126,6 @@ pub struct Settings {
     pub force_dark: bool,
     /// Узнавать у GitHub о новых версиях (раз в несколько часов).
     pub check_updates: bool,
-    /// Следить и за бета-версиями (каждый коммит в main, до выпуска версии).
-    /// `None` — ещё не решали: бета-версия при первом запуске включает их сама,
-    /// и копия остаётся в этом канале, даже если потом поставят обычный выпуск.
-    pub beta: Option<bool>,
     /// Linux: обходы WebKitGTK для NVIDIA (мигание, окно закрывается само).
     /// Применяются при запуске, см. `system::gpu`.
     pub gpu: crate::system::gpu::Gpu,
@@ -194,7 +190,6 @@ impl Default for Settings {
             onboarded: false,
             force_dark: false,
             check_updates: true,
-            beta: None,
             gpu: crate::system::gpu::Gpu::Auto,
             ui_cpu: false,
             translate: crate::translate::Prefs::default(),
@@ -314,10 +309,6 @@ impl Settings {
         if let Some(on) = incoming.start_maximized {
             self.start_maximized = on;
         }
-        // Переключатель есть не у всех: у кого его нет, приходит null.
-        if let Some(on) = incoming.beta {
-            self.beta = Some(on);
-        }
         if let Some(gpu) = incoming.gpu {
             self.gpu = gpu;
         }
@@ -374,15 +365,6 @@ impl Settings {
         if self.referer == Referer::Custom && self.referer_custom.is_empty() {
             self.referer = Referer::Default;
         }
-    }
-
-    /// Следить ли за бета-версиями. Первый запуск бета-версии
-    /// включает их сам; выключенные вручную так и остаются выключенными.
-    pub fn beta_channel(&mut self, beta_build: bool) -> bool {
-        if self.beta.is_none() && beta_build {
-            self.beta = Some(true);
-        }
-        self.beta == Some(true)
     }
 
     /// Куда уходит поиск из адресной строки.

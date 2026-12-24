@@ -1,8 +1,8 @@
 'use strict';
 // Обновления: кнопка «Обновить» в панели инструментов и окошко под ней.
 // Что и откуда скачать, решает Rust; отсюда уходят только «проверь» и «обнови».
-// В том же окошке — «Что нового»: список изменений, который Rust берёт из CHANGELOG.md
-// и списка бета-версии. Сразу после обновления кнопка в панели называется «Что нового».
+// В том же окошке — «Что нового»: список изменений из CHANGELOG.md.
+// Сразу после обновления кнопка в панели называется «Что нового».
 function createUpdate(ax) {
   const $ = (s, r = document) => r.querySelector(s);
   const btn = $('#updBtn');
@@ -67,12 +67,9 @@ function createUpdate(ax) {
     }
   }
 
-  // Бета-версия (`0.5.4-beta.312`) — каждый коммит в main до выхода версии.
-  const beta = () => /-beta\.\d+$/.test(U.latest || '');
-
   function body() {
     const head = `<div class="upp-head"><span class="upp-logo">${logoSvg(36, 'upd')}</span>
-      <span class="upp-t"><b>${beta() ? 'Бета-версия' : 'Axiom'} ${ax.esc(U.latest)}</b><small>Сейчас установлена ${ax.esc(U.current)}</small></span>
+      <span class="upp-t"><b>Axiom ${ax.esc(U.latest)}</b><small>Сейчас установлена ${ax.esc(U.current)}</small></span>
       <button class="lnk" data-u="notes" title="Что изменилось в новой версии">Что нового${icon('arrowR')}</button></div>`;
     let text = '';
     let extra = '';
@@ -92,9 +89,7 @@ function createUpdate(ax) {
     } else if (U.how === 'apt' || U.how === 'pacman' || U.how === 'aur') {
       text = U.how === 'apt'
         ? 'Axiom стоит из репозитория apt и обновится вместе с системой. Чтобы обновить сейчас, выполните в терминале:'
-        : beta()
-          ? 'Это бета-версия: её ставит установщик Axiom, вся система при этом не обновляется. Выполните в терминале:'
-          : U.how === 'aur'
+        : U.how === 'aur'
           ? 'Axiom стоит из AUR (axiom-browser-bin). Чтобы обновить только его, без обновления всей системы, выполните в терминале:'
           : 'Axiom обновится вместе с системой. Чтобы обновить сейчас, выполните в терминале:';
       // Переносы только между словами: `--only-upgrade` не разорвётся на дефисе.
@@ -178,7 +173,7 @@ function createUpdate(ax) {
     const n = notes.get(notesKey());
     const next = which === 'next' && !!U.latest;
     const from = next ? U.current : n?.from || U.updated_from || '';
-    const sub = next ? `${beta() ? 'Бета-версия' : 'Axiom'} ${ax.esc(U.latest)} · у вас ${ax.esc(U.current)}`
+    const sub = next ? `Axiom ${ax.esc(U.latest)} · у вас ${ax.esc(U.current)}`
       : from ? `Axiom ${ax.esc(U.current)} · было ${ax.esc(from)}` : `Установлена Axiom ${ax.esc(U.current)}`;
     const head = `<div class="upp-head"><span class="upp-logo">${logoSvg(36, 'upd')}</span>
       <span class="upp-t"><b>Что нового</b><small>${sub}</small></span></div>`;
@@ -298,10 +293,6 @@ function createUpdate(ax) {
   // ---------- сообщения из Rust ----------
   function onState(m) {
     U = m;
-    const offerArchBeta = (m.how === 'aur' || m.how === 'pacman')
-      && m.beta_access === 'approved' && !m.rollback && beta()
-      && m.latest !== announced && m.latest !== later
-      && !/-beta\.\d+$/.test(m.current);
     if (m.manual) {
       if (m.latest) ax.toast(`Доступна Axiom ${m.latest}`);
       else if (m.checked === 'failed') ax.toast(`Не удалось проверить: ${m.check_error}`);
@@ -315,8 +306,6 @@ function createUpdate(ax) {
       // Список изменений установленной версии от доступного обновления не зависит.
       if (view === 'notes' && !m.latest) which = 'current';
       if (m.latest || view === 'notes') { renderPanel(); position(); } else close();
-    } else if (offerArchBeta) {
-      open();
     } else {
       trySoon();
     }
