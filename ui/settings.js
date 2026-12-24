@@ -436,16 +436,9 @@ function createPanels(ax) {
           ${row('Отрисовка страниц', 'Если страницы мигают, когда двигаете окно, или Axiom закрывается сам (чаще на NVIDIA). «Без DMA-BUF» и «Без ускорения» — крайние меры: страницы рисует процессор, и на видео (например, YouTube) Axiom может вылетать. После трёх вылетов подряд вернётся «Авто». Применится после перезапуска Axiom', '<select data-bkey="gpu"><option value="auto">Авто</option><option value="no_dmabuf">Без DMA-BUF (может вылетать на видео)</option><option value="no_compositing">Без ускорения (может вылетать на видео)</option><option value="off">Ничего не менять</option></select>', 'id="gpuRow" hidden data-kw="nvidia мигание видеокарта wayland hyprland dmabuf видео вылет краш youtube"')}
           ${row('Интерфейс без видеокарты', 'Панель, вкладки и островок рисует процессор: Axiom занимает меньше оперативной памяти. Страницы по-прежнему рисует видеокарта. Анимации интерфейса могут стать менее плавными. Применится после перезапуска Axiom', toggle('data-bkey', 'ui_cpu'), 'id="uiCpuRow" hidden data-kw="память оперативка озу ram видеокарта gpu ускорение интерфейс"')}
         </div>
-        <div class="card">
+        <div class="card" style="display:none">
           <div class="srow" id="updRow"><span class="sl"><b>Обновления</b><small id="updNote"></small></span><span class="sc"><button class="btn ghost" data-act="notes" id="notesSet">Что нового</button><button class="btn" data-act="update" id="updSet">Проверить</button></span></div>
           ${row('Проверять автоматически', 'Раз в несколько часов Axiom узнаёт у GitHub номер последней версии', toggle('data-bkey', 'check_updates'))}
-          ${row('Бета-версии', 'Исправления и новинки сразу, не дожидаясь выхода версии. Возможны ошибки. Выключите — со следующей версии вернётесь на обычные', toggle('data-bkey', 'beta'), 'id="betaRow" hidden data-kw="бета тест beta ранние сборки"')}
-          <div class="srow" id="betaApplyRow" hidden data-kw="бета тест beta ранние сборки заявка закрытая"><span class="sl"><b>Бета-тест</b><small id="betaNote"></small></span><span class="sc"><button class="btn" data-act="beta-open" id="betaOpen">Подать заявку</button></span></div>
-          <div class="bug-box beta-box" id="betaBox" hidden>
-            <input type="text" id="betaContact" maxlength="200" spellcheck="false" placeholder="Как с вами связаться: ник в Telegram или почта">
-            <textarea id="betaAbout" maxlength="2000" placeholder="Пара слов о себе: чем пользуетесь, что хотите проверять (необязательно)"></textarea>
-            <div class="btns"><button class="btn primary" data-act="beta-send" id="betaSend">Отправить заявку</button><button class="btn ghost" data-act="beta-cancel">Отмена</button><small class="bug-hint">Заявку прочитает разработчик. Одобрят — бета включится сама</small></div>
-          </div>
         </div>
         <div class="card">
           ${row('Статистика использования', 'Раз в час Axiom сообщает разработчику номер версии, систему и запускали ли его сегодня, на этой неделе, в этом месяце. Без адресов, истории и номера браузера — по этим данным не узнать, кто вы', toggle('data-bkey', 'usage_stats'), 'data-kw="статистика телеметрия пинг счётчик приватность конфиденциальность данные"')}
@@ -588,19 +581,6 @@ function createPanels(ax) {
     const checking = u?.phase === 'checking';
     b.disabled = checking;
     b.classList.toggle('primary', !!u?.latest);
-    // Бета-версии есть для Windows и Arch; на остальных системах переключатель не нужен.
-    // Бета — по заявке: переключатель только у одобренных, остальным — заявка.
-    const access = u?.beta_access || 'none';
-    $('#betaRow').hidden = !u?.beta_available || access !== 'approved';
-    $('#betaApplyRow').hidden = !u?.beta_available || access === 'approved';
-    $('#betaNote').textContent = {
-      none: 'Бета-версии — по заявке. Подайте её. После одобрения Axiom предложит установить бету',
-      pending: 'Заявка отправлена и ждёт решения. После одобрения Axiom предложит установить бету',
-      rejected: 'Заявку отклонили. Можно подать снова',
-      revoked: 'Доступ к бета-тесту отозван',
-    }[access] || '';
-    $('#betaOpen').hidden = access === 'pending' || access === 'revoked';
-    if ($('#betaOpen').hidden) $('#betaBox').hidden = true;
     $('#updRow').classList.toggle('has', !!u?.latest);
     if (u?.latest) {
       b.textContent = 'Обновить';
@@ -1190,16 +1170,6 @@ function createPanels(ax) {
       case 'dl-dir': ax.send({ cmd: 'downloads_folder_pick' }); break;
       case 'dl-dir-reset': ax.send({ cmd: 'downloads_folder_reset' }); break;
       case 'privacy': ax.send({ cmd: 'new_tab', input: PRIVACY_URL }); close(); break;
-      case 'beta-open': { const box = $('#betaBox'); box.hidden = !box.hidden; if (!box.hidden) $('#betaContact').focus(); break; }
-      case 'beta-cancel': $('#betaBox').hidden = true; break;
-      case 'beta-send': {
-        const contact = $('#betaContact').value.trim();
-        if (!contact) { $('#betaContact').classList.add('bad'); $('#betaContact').focus(); break; }
-        $('#betaContact').classList.remove('bad');
-        ax.send({ cmd: 'beta_apply', contact, about: $('#betaAbout').value.trim() });
-        $('#betaBox').hidden = true;
-        break;
-      }
       case 'bug-open': toggleBug(); break;
       case 'bug-cancel': toggleBug(false); break;
       case 'bug-send': sendBug(); break;
@@ -1852,7 +1822,6 @@ function createPanels(ax) {
           <div class="card onb-cardw">
             ${row('Статистика использования', 'Раз в час: версия, система и запускали ли Axiom сегодня. Без адресов и номера браузера', toggle('data-bkey', 'usage_stats'))}
             ${row('Отчёты об ошибках', 'Если Axiom вылетит: что сломалось и конец журнала, без адресов страниц', toggle('data-bkey', 'crash_reports'))}
-            ${row('Проверять обновления', 'Раз в несколько часов Axiom узнаёт у GitHub номер последней версии', toggle('data-bkey', 'check_updates'))}
             ${row('Подсказки поиска', 'Пока вы набираете запрос, текст уходит в выбранную поисковую систему — она подсказывает популярные запросы', toggle('data-bkey', 'search_suggest'))}
             ${row('Списки фильтров рекламы', 'Раз в 4 дня Axiom скачивает свежие EasyList и RuAdList — только сами списки, ничего о вас', toggle('data-bkey', 'adblock_updates'))}
           </div>

@@ -3,8 +3,6 @@
 //! установка», «только что обновился», «перенёс данные из другого браузера»
 //! (один раз на профиль, без названия браузера и без того, что перенесено) и
 //! «в счёт часа» — по нему сервер считает, сколько браузеров открыто сейчас.
-//! У тех, кто включил бета-версии, ещё «бетатестер за день/неделю/месяц»,
-//! «стал бетатестером» и «вышел из беты» — по ним видно, сколько людей в бете.
 //! Ни идентификатора, ни истории, ни адресов; IP на сервере не сохраняется.
 //! Этого хватает, чтобы видеть DAU/WAU/MAU, установки, обновления и переезды,
 //! но по данным нельзя узнать конкретного человека.
@@ -68,20 +66,6 @@ struct State {
     /// 0 — ещё ни разу (или файл записала версия до этого поля).
     #[serde(default)]
     at: u64,
-    /// Сервер считает этот профиль бетатестером (получил `bj` и не получал `bl`).
-    /// Нет поля — файл записала версия до счётчика бетатестеров: кто уже в бете,
-    /// посчитается первой же отметкой.
-    #[serde(default)]
-    beta: bool,
-    /// Когда в последний раз отметились бетатестером: свои день, неделя и месяц,
-    /// а не общие. Бету включают посреди недели, а тестер, который был в бете
-    /// ещё до этого счётчика, иначе не попал бы в эту неделю: `w` у него уже ушёл.
-    #[serde(default)]
-    beta_day: String,
-    #[serde(default)]
-    beta_week: String,
-    #[serde(default)]
-    beta_month: String,
 }
 
 /// Импорт считается один раз на профиль: сервер видит, сколько людей переехало,
@@ -114,11 +98,6 @@ static LOCK: Mutex<()> = Mutex::new(());
 /// Включена ли статистика в настройках: 0 — настройки ещё не прочитаны,
 /// 1 — выключена, 2 — включена. Пока 0, поток счётчика ждёт и ничего не шлёт.
 static ENABLED: AtomicU8 = AtomicU8::new(0);
-/// Следит ли браузер за бета-версиями — так же: 0 — ещё неизвестно, 1 — нет,
-/// 2 — да. Пока неизвестно, бета-флаги не ставятся вовсе: нельзя ни записать
-/// человека в бетатестеры, ни решить, что он из беты вышел.
-static BETA: AtomicU8 = AtomicU8::new(0);
-
 /// Метка в `ver` для профиля, который был до счётчика (0.3.0 и раньше):
 /// это тоже обновление, хотя прошлой отметки нет.
 const VER_BEFORE_STATS: &str = "old";
@@ -151,15 +130,6 @@ struct Flags {
     /// сколько браузеров открыто. Открытый браузер даёт одну такую в час, а
     /// отметка при перезапуске (обновление, вылет, закрыл и открыл) — нет.
     o: bool,
-    /// Бетатестер: первая отметка за день / неделю / месяц с включённой бетой.
-    bd: bool,
-    bw: bool,
-    bm: bool,
-    /// Стал бетатестером: первая отметка с включённой бетой (или первая после того,
-    /// как из беты выходил).
-    bj: bool,
-    /// Вышел из беты: был бетатестером, а бету выключили.
-    bl: bool,
 }
 
 /// Пора ли отметиться «в счёт часа»: прошлая такая отметка была час назад или
@@ -179,16 +149,9 @@ fn is_update(prev: &State, current: &str) -> bool {
     }
 }
 
-/// `beta` — следит ли браузер за бета-версиями (`None` — ещё неизвестно).
-fn flags(
-    prev: &State,
-    now: u64,
-    (day, week, month): (&str, &str, &str),
-    beta: Option<bool>,
-) -> Flags {
+fn flags(prev: &State, now: u64, (day, week, month): (&str, &str, &str)) -> Flags {
     let up = is_update(prev, version());
     let d = prev.day != day;
-    let on = beta == Some(true);
     Flags {
         new: prev.new,
         d,
@@ -199,11 +162,6 @@ fn flags(
         im: prev.import == Import::Pending,
         imo: prev.import == Import::Earlier,
         o: online(prev.at, now),
-        bd: on && prev.beta_day != day,
-        bw: on && prev.beta_week != week,
-        bm: on && prev.beta_month != month,
-        bj: on && !prev.beta,
-        bl: beta == Some(false) && prev.beta,
     }
 }
 
@@ -254,20 +212,6 @@ pub fn set_enabled(on: bool) {
 
 pub(crate) fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed) == 2
-}
-
-/// Следит ли браузер за бета-версиями (переключатель «Бета-версии», у беты он
-/// включён сам). Вызывается при запуске и при каждом сохранении настроек.
-pub fn set_beta(on: bool) {
-    BETA.store(if on { 2 } else { 1 }, Ordering::Relaxed);
-}
-
-fn beta() -> Option<bool> {
-    match BETA.load(Ordering::Relaxed) {
-        1 => Some(false),
-        2 => Some(true),
-        _ => None,
-    }
 }
 
 /// Отметить, что в профиль перенесли данные из другого браузера. Уйдёт со
@@ -338,7 +282,7 @@ pub fn start(profile_root: &Path) {
                 *last_day != day || now < *at || now - at >= EVERY.as_secs()
             });
             if due && enabled() {
-                let at = tick(&file, now_secs(), beta(), send);
+                let at = tick(&file, now_secs(), send);
                 last = Some((at, day));
             }
             thread::sleep(POLL);
@@ -348,24 +292,19 @@ pub fn start(profile_root: &Path) {
 
 /// Один цикл: вычислить флаги, отправить, обновить файл состояния. Возвращает,
 /// от какого времени ждать следующий час.
-fn tick(
-    file: &Path,
-    now: u64,
-    beta: Option<bool>,
-    send: impl FnOnce(&str) -> Result<(), ()>,
-) -> u64 {
+fn tick(file: &Path, now: u64, send: impl FnOnce(&str) -> Result<(), ()>) -> u64 {
     let (day, week, month) = buckets(now);
 
     let prev = {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         crate::storage::read_json::<State>(file).unwrap_or_default()
     };
-    let f = flags(&prev, now, (&day, &week, &month), beta);
+    let f = flags(&prev, now, (&day, &week, &month));
     // Не в счёт часа — значит, тот час ещё идёт: следующая отметка в его конце.
     let at = if f.o { now } else { prev.at };
 
     let body = format!(
-        "{{\"v\":\"{}\",\"os\":\"{}\",\"new\":{},\"d\":{},\"w\":{},\"m\":{},\"up\":{},\"vd\":{},\"im\":{},\"imo\":{},\"bd\":{},\"bw\":{},\"bm\":{},\"bj\":{},\"bl\":{},\"o\":{}}}",
+        "{{\"v\":\"{}\",\"os\":\"{}\",\"new\":{},\"d\":{},\"w\":{},\"m\":{},\"up\":{},\"vd\":{},\"im\":{},\"imo\":{},\"o\":{}}}",
         version(),
         os_name(),
         f.new,
@@ -376,11 +315,6 @@ fn tick(
         f.vd,
         f.im,
         f.imo,
-        f.bd,
-        f.bw,
-        f.bm,
-        f.bj,
-        f.bl,
         f.o,
     );
 
@@ -390,13 +324,6 @@ fn tick(
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // Импорт мог случиться, пока шла отправка: берём свежее значение.
         let cur = crate::storage::read_json::<State>(file).unwrap_or(prev);
-        // Бетатестер отметился за этот день, неделю и месяц; вышел из беты — его
-        // прошлые отметки остаются: вернётся сегодня же — второй раз не посчитаем.
-        let (beta_day, beta_week, beta_month) = if beta == Some(true) {
-            (day.clone(), week.clone(), month.clone())
-        } else {
-            (cur.beta_day, cur.beta_week, cur.beta_month)
-        };
         let state = State {
             day,
             week,
@@ -410,10 +337,6 @@ fn tick(
             },
             scanned: cur.scanned,
             at,
-            beta: beta.unwrap_or(cur.beta),
-            beta_day,
-            beta_week,
-            beta_month,
         };
         let _ = crate::storage::write_json(file, &state);
     }
@@ -552,7 +475,6 @@ mod tests {
             import: Import::No,
             scanned: true,
             at: T - 600,
-            ..State::default()
         }
     }
 
@@ -612,7 +534,7 @@ mod tests {
         let s: State = crate::storage::read_json(&file).unwrap();
         assert_eq!(s.import, Import::Earlier);
         assert!(s.scanned);
-        let f = flags(&s, T, ("2026-11-25", "w1", "2026-11"), None);
+        let f = flags(&s, T, ("2026-11-25", "w1", "2026-11"));
         assert!(f.imo && !f.im);
 
         // Уже посчитанный профиль второй раз не всплывает.
@@ -632,7 +554,7 @@ mod tests {
             new: true,
             ..State::default()
         };
-        let f = flags(&prev, T, ("2026-11-24", "w1", "2026-11"), None);
+        let f = flags(&prev, T, ("2026-11-24", "w1", "2026-11"));
         assert!(f.new && f.d && f.w && f.m && f.vd);
         assert!(!f.up);
     }
@@ -643,7 +565,6 @@ mod tests {
             &state("2026-11-24", version()),
             T,
             ("2026-11-24", "w1", "2026-11"),
-            None,
         );
         assert_eq!(
             f,
@@ -657,11 +578,6 @@ mod tests {
                 im: false,
                 imo: false,
                 o: false,
-                bd: false,
-                bw: false,
-                bm: false,
-                bj: false,
-                bl: false,
             }
         );
     }
@@ -670,9 +586,9 @@ mod tests {
     fn import_is_sent_once() {
         let mut prev = state("2026-11-24", version());
         prev.import = Import::Pending;
-        assert!(flags(&prev, T, ("2026-11-24", "w1", "2026-11"), None).im);
+        assert!(flags(&prev, T, ("2026-11-24", "w1", "2026-11")).im);
         prev.import = Import::Sent;
-        assert!(!flags(&prev, T, ("2026-11-24", "w1", "2026-11"), None).im);
+        assert!(!flags(&prev, T, ("2026-11-24", "w1", "2026-11")).im);
     }
 
     #[test]
@@ -693,7 +609,6 @@ mod tests {
             &state("2026-11-24", "0.0.1"),
             T,
             ("2026-11-24", "w1", "2026-11"),
-            None,
         );
         assert!(f.up && f.vd);
         assert!(!f.d, "человек уже отметился сегодня на старой версии");
@@ -713,12 +628,7 @@ mod tests {
 
     #[test]
     fn file_from_before_the_ver_field_means_update() {
-        let f = flags(
-            &state("2026-11-23", ""),
-            T,
-            ("2026-11-24", "w1", "2026-11"),
-            None,
-        );
+        let f = flags(&state("2026-11-23", ""), T, ("2026-11-24", "w1", "2026-11"));
         assert!(f.up && f.d && f.vd);
     }
 
@@ -737,10 +647,10 @@ mod tests {
         // а в счёт часа — нет, человек уже посчитан.
         let mut prev = state("2026-11-24", "0.0.1");
         prev.at = T - 1200;
-        let f = flags(&prev, T, ("2026-11-24", "w1", "2026-11"), None);
+        let f = flags(&prev, T, ("2026-11-24", "w1", "2026-11"));
         assert!(f.up && !f.o);
         prev.at = T - 3700;
-        assert!(flags(&prev, T, ("2026-11-24", "w1", "2026-11"), None).o);
+        assert!(flags(&prev, T, ("2026-11-24", "w1", "2026-11")).o);
     }
 
     #[test]
@@ -756,14 +666,14 @@ mod tests {
         };
 
         // Первый запуск: в счёт часа.
-        assert_eq!(tick(&file, T, None, ok), T);
+        assert_eq!(tick(&file, T, ok), T);
         // Перезапуск через 20 минут: отметка уходит, но не в счёт, и следующую
         // надо слать через час от первой, а не от перезапуска.
-        assert_eq!(tick(&file, T + 1200, None, ok), T);
+        assert_eq!(tick(&file, T + 1200, ok), T);
         // Связь пропала ровно к концу часа: следующая попытка — через час.
-        assert_eq!(tick(&file, T + 3600, None, |_| Err(())), T + 3600);
+        assert_eq!(tick(&file, T + 3600, |_| Err(())), T + 3600);
         // Вернулась: прошлая отметка в счёт была больше часа назад — в счёт.
-        assert_eq!(tick(&file, T + 7200, None, ok), T + 7200);
+        assert_eq!(tick(&file, T + 7200, ok), T + 7200);
 
         let sent = sent.into_inner();
         assert_eq!(sent.len(), 3);
@@ -785,7 +695,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(s.at, 0);
-        assert!(flags(&s, T, ("2026-11-24", "w1", "2026-11"), None).o);
+        assert!(flags(&s, T, ("2026-11-24", "w1", "2026-11")).o);
     }
 
     #[test]
@@ -794,61 +704,7 @@ mod tests {
             ver: VER_BEFORE_STATS.into(),
             ..State::default()
         };
-        let f = flags(&prev, T, ("2026-11-24", "w1", "2026-11"), None);
+        let f = flags(&prev, T, ("2026-11-24", "w1", "2026-11"));
         assert!(f.up && !f.new);
-    }
-
-    #[test]
-    fn beta_tester_from_before_the_counter_is_counted_at_once() {
-        // Тестер в бете давно: день, неделя и месяц у него уже отмечены, но
-        // бетатестером он ещё не считался — первая же отметка считает его везде.
-        let prev = state("2026-11-28", version());
-        let now = ("2026-11-28", "w1", "2026-11");
-        let f = flags(&prev, T, now, Some(true));
-        assert!(!f.d && !f.w && !f.m);
-        assert!(f.bj && f.bd && f.bw && f.bm && !f.bl);
-        // Бета ещё неизвестна (настройки не прочитаны) — ни туда, ни сюда.
-        let f = flags(&prev, T, now, None);
-        assert!(!f.bj && !f.bd && !f.bw && !f.bm && !f.bl);
-        // Бету не включали — бетатестером не стал и не выходил.
-        let f = flags(&prev, T, now, Some(false));
-        assert!(!f.bj && !f.bd && !f.bl);
-    }
-
-    #[test]
-    fn beta_tester_is_counted_once_per_period_and_can_leave() {
-        let dir = std::env::temp_dir().join(format!("axiom-stats-beta-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("stats.json");
-        let _ = std::fs::remove_file(&file);
-        let sent = std::cell::RefCell::new(Vec::<String>::new());
-        let ok = |body: &str| {
-            sent.borrow_mut().push(body.to_string());
-            Ok(())
-        };
-        let has = |i: usize, flag: &str| sent.borrow()[i].contains(&format!(r#""{flag}":true"#));
-
-        tick(&file, T, Some(true), ok);
-        assert!(has(0, "bj") && has(0, "bd") && has(0, "bw") && has(0, "bm"));
-        // Через час — тот же день: уже посчитан.
-        tick(&file, T + 3600, Some(true), ok);
-        assert!(!has(1, "bj") && !has(1, "bd") && !has(1, "bw"));
-        // Связь пропала — бетатестером в файле он остался, отметку повторим.
-        tick(&file, T + 7200, Some(false), |_| Err(()));
-        // Выключил бету: один раз «вышел».
-        tick(&file, T + 10_800, Some(false), ok);
-        assert!(has(2, "bl") && !has(2, "bj"));
-        tick(&file, T + 14_400, Some(false), ok);
-        assert!(!has(3, "bl"));
-        // Включил снова в тот же день: снова бетатестер, но день уже был.
-        tick(&file, T + 18_000, Some(true), ok);
-        assert!(has(4, "bj") && !has(4, "bd") && !has(4, "bl"));
-        // Следующий день.
-        tick(&file, T + SECS_PER_DAY, Some(true), ok);
-        assert!(has(5, "bd") && !has(5, "bj"));
-
-        let s: State = crate::storage::read_json(&file).unwrap();
-        assert!(s.beta);
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

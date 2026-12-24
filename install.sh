@@ -11,12 +11,7 @@
 # Подписанный репозиторий pacman — по желанию, и это `sudo pacman -Syu`
 # (обновится вся система):
 #   curl -fsSL .../install.sh | sh -s -- --arch-repo     (или AXIOM_ARCH_REPO=1)
-# Бета-версия (каждый коммит в main, до выхода версии; только Arch) — по заявке:
-#   curl -fsSL .../install.sh | sh -s -- --beta <ключ>     (или AXIOM_BETA=<ключ>)
-# Ключ — у копии Axiom, чью заявку одобрили: эту команду с ним Axiom показывает сам.
-# Ставит axiom-browser-bin с сервера беты через pacman -U, без обновления системы,
-# и кладёт ключ в профиль Axiom. Дальше новые бета-версии Axiom предлагает сам.
-# Вернуться с беты на обычную версию (Arch):
+# Возврат старой бета-сборки на стабильный выпуск (Arch):
 #   curl -fsSL .../install.sh | sh -s -- --stable
 set -eu
 
@@ -28,8 +23,6 @@ KEY_ID="643C6DE601D4BBB661D5322AF2F379CD75CF5C03"
 # SHA-256 файла packaging/keys/axiom.gpg — для систем без gpg. Обновить вместе с ключом.
 KEY_SHA256="1153068b262a99055e59e872b52d587596f907e38fc5ab0202218b4071bc15dd"
 AUR_PKG="axiom-browser-bin"
-# Сервер беты (.github/workflows/beta.yml): отдаёт сборки только по ключу.
-BETA_URL=${AXIOM_BETA_URL:-"https://179-254-172-240.sslip.io/b"}
 # Тот же PKGBUILD, что в AUR. AXIOM_PKGBUILD_URL подменяет его в CI.
 PKGBUILD_URL=${AXIOM_PKGBUILD_URL:-"https://raw.githubusercontent.com/valeriazalupa228-stack/Axiom-Browser/main/packaging/aur/$AUR_PKG/PKGBUILD"}
 
@@ -38,27 +31,15 @@ note() { printf '%s\n' "$*"; }
 die() { printf 'Ошибка: %s\n' "$*" >&2; exit 1; }
 
 ARCH_REPO=${AXIOM_ARCH_REPO:-}
-BETA=${AXIOM_BETA:-}
 STABLE=""
-want_key=""
 for arg in "$@"; do
-  if [ -n "$want_key" ]; then BETA=$arg; want_key=""; continue; fi
   case $arg in
     --arch-repo) ARCH_REPO=1 ;;
-    --beta) BETA=1; want_key=1 ;;
-    --beta=*) BETA=${arg#--beta=} ;;
     --stable) STABLE=1 ;;
-    *) die "неизвестный параметр $arg (есть --arch-repo, --beta <ключ> и --stable)" ;;
+    *) die "неизвестный параметр $arg (есть --arch-repo и --stable)" ;;
   esac
 done
 case $ARCH_REPO in '' | 0 | no | false) ARCH_REPO="" ;; *) ARCH_REPO=1 ;; esac
-case $BETA in '' | 0 | no | false) BETA="" ;; esac
-BETA_KEY=""
-if [ -n "$BETA" ]; then
-  # Ключ — 32 знака 0-9a-f. Без него бету не скачать: она по заявке.
-  if printf '%s' "$BETA" | grep -Eqx '[0-9a-f]{32}'; then BETA_KEY=$BETA
-  else die "бета-версии — по заявке. Подайте её в Axiom: Настройки → Система → «Бета-тест». Когда её одобрят, Axiom включит бету сам, а команду с ключом покажет в окошке обновления."; fi
-fi
 
 [ "$(uname -s)" = "Linux" ] || die "этот скрипт для Linux. Для Windows: https://github.com/valeriazalupa228-stack/Axiom-Browser#установка"
 [ "$(uname -m)" = "x86_64" ] || die "пока есть только сборка для x86_64"
@@ -163,48 +144,6 @@ arch_repo() {
   UPDATES="Обновления придут вместе с системой: sudo pacman -Syu"
 }
 
-# Файл беты с сервера: ключ — в заголовке (через stdin curl, не в командной строке).
-fetch_beta() {
-  command -v curl >/dev/null 2>&1 || die "для беты нужен curl"
-  code=$(printf 'header = "Authorization: Bearer %s"\n' "$BETA_KEY" \
-    | curl -sSL --config - -o "$2" -w '%{http_code}' "$BETA_URL/$1") || code=0
-  case $code in
-    200) ;;
-    401 | 403) die "сервер беты не пустил с этим ключом: заявку ещё не одобрили или доступ отозван." ;;
-    404) die "бета-версия ещё не опубликована — попробуйте позже." ;;
-    *) die "не удалось скачать бету (ответ $code) — проверьте интернет." ;;
-  esac
-}
-
-# Ключ беты — в профиль Axiom (как его хранит сам Axiom, src/update/beta.rs):
-# иначе бета-сборка без ключа вернулась бы на обычную версию.
-save_beta_key() {
-  dir="${XDG_DATA_HOME:-$HOME/.local/share}/axiom"
-  mkdir -p "$dir" && chmod 700 "$dir"
-  (umask 077 && printf '{"token":"%s","status":"approved"}\n' "$BETA_KEY" >"$dir/beta.json")
-}
-
-# Бета-версия: пакет axiom-browser-bin с сервера беты. Тот же пакет, что
-# в AUR, только новее: встаёт поверх него. pacman -U систему не обновляет.
-arch_beta() {
-  pkg="$AUR_PKG-x86_64.pkg.tar.zst"
-  say "Скачиваю бета-версию Axiom…"
-  fetch_beta SHA256SUMS.txt "$tmp/SHA256SUMS.txt"
-  fetch_beta "$pkg" "$tmp/$pkg"
-  sum=$(awk -v f="$pkg" '$2 == f { print $1 }' "$tmp/SHA256SUMS.txt")
-  [ -n "$sum" ] || die "в SHA256SUMS.txt бета-версии нет строки для $pkg"
-  # Новая сборка могла выкладываться прямо сейчас — тогда суммы не совпадут.
-  printf '%s  %s\n' "$sum" "$tmp/$pkg" | sha256sum -c --status - \
-    || die "контрольная сумма не совпала. Если сборка как раз обновлялась, запустите скрипт ещё раз через пару минут."
-  if pacman -Qq axiom-browser 2>/dev/null | grep -qx axiom-browser; then
-    note "Сейчас стоит пакет axiom-browser: pacman предложит заменить его на $AUR_PKG — ответьте y."
-  fi
-  say "Устанавливаю (pacman -U, без обновления системы)…"
-  pacman_install "$tmp/$pkg"
-  save_beta_key
-  UPDATES="Новые бета-версии Axiom предложит сам. Вернуться к обычным версиям: curl -fsSL https://raw.githubusercontent.com/valeriazalupa228-stack/Axiom-Browser/main/install.sh | sh -s -- --stable"
-}
-
 # Пакет из AUR без обновления системы.
 arch_aur() {
   # axiom-browser (наш репозиторий или сборка из исходников) конфликтует с axiom-browser-bin.
@@ -284,18 +223,15 @@ arch_makepkg() {
 }
 
 if command -v pacman >/dev/null 2>&1; then
-  if [ -n "$BETA" ]; then arch_beta
-  elif [ -n "$STABLE" ]; then
+  if [ -n "$STABLE" ]; then
     # С беты на выпуск: тот же PKGBUILD из AUR, pacman -U ставит его поверх беты
     # (бета новее — pacman только предупредит, что версия станет старше).
     arch_makepkg
     UPDATES="Это обычная версия Axiom. Обновления: запустите этот скрипт снова, когда выйдет новая версия."
   elif [ -n "$ARCH_REPO" ]; then arch_repo
   else arch_aur; fi
-elif [ -n "$BETA" ]; then
-  die "бета-версии есть только для Arch и Windows"
 elif [ -n "$STABLE" ]; then
-  die "--stable нужен только для Arch: здесь бета-версий нет"
+  die "--stable нужен только для Arch"
 elif command -v apt-get >/dev/null 2>&1; then
   say "Добавляю ключ подписи Axiom…"
   fetch "$REPO_URL/axiom.gpg" "$tmp/axiom.gpg"

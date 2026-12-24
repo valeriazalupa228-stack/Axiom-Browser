@@ -28,8 +28,7 @@ jobs:
     env:
       # Подпись SignPath включается переменной репозитория SIGNPATH_ORGANIZATION_ID и
       # секретом SIGNPATH_API_TOKEN (packaging/signpath/README.md). Без них exe
-      # выходит без подписи, как раньше. Бета-версии (beta.yml) не подписываются:
-      # каждый запрос на подпись одобряют вручную.
+      # выходит без подписи, как раньше.
       SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
