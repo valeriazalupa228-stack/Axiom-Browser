@@ -1335,7 +1335,9 @@ mod tests {
         let url = "https://github.com/valeriazalupa228-stack/Axiom-Browser/releases/tag/v0.3.1";
         assert_eq!(version_from_tag_url(url), Some(v(0, 3, 1)));
         assert_eq!(
-            version_from_tag_url("https://github.com/valeriazalupa228-stack/Axiom-Browser/releases"),
+            version_from_tag_url(
+                "https://github.com/valeriazalupa228-stack/Axiom-Browser/releases"
+            ),
             None
         );
         assert_eq!(version_from_tag_url(""), None);
